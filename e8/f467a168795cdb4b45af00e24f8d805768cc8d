@@ -1,0 +1,30 @@
+el_paso/cli/inspect_cli.py
+  s_b478ec4ae50ae4::t_cd2f84852c2247 47,53,438-444,476,534-536,542,586-587
+  s_b478ec4ae50ae4::t_22f2605c127f33 26,48-52,209-211,378,562,566,585
+  s_b478ec4ae50ae4::t_6936ede4a05c5a 1-25,27-46,54-208,212-377,379-437,445-475,477-533,537-541,543-561,563-565,567-584,588-605
+tests/unittests/test_inspect_cli.py
+  s_b478ec4ae50ae4::t_22f2605c127f33 14,26
+  s_b478ec4ae50ae4::t_f8ee7ec5205341 1-10,13,15-16,18-25,27-28,30-35,42-232,234-238,240-243,245-253,255-256
+  s_b478ec4ae50ae4::t_a137eed663e7b4 11-12,17,29,36-41,233,239,244,254
+el_paso/cli/app.py
+  s_b478ec4ae50ae4::t_355dd74da453ee 18,54,716
+docs/getting_started/command_line.md
+  s_b478ec4ae50ae4::t_d99c10d2d4050d 20,321-361
+  s_b478ec4ae50ae4::t_703046cf754d99 362
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e8f467a168795cdb4b45af00e24f8d805768cc8d",
+  "prompts": {},
+  "sessions": {
+    "s_b478ec4ae50ae4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f3e8a20c-9205-422d-b68b-c87c232786ac",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Sahil Jhawar <sahil.jhawar448@gmail.com>"
+    }
+  }
+}
