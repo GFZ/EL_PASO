@@ -1,0 +1,19 @@
+INSPECT_COMMAND_HANDOFF.md
+  s_b478ec4ae50ae4::t_8442eee0e36585 1-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "365fc46b547b1f1f279bf1b612d1b6a8f3ccdbf5",
+  "prompts": {},
+  "sessions": {
+    "s_b478ec4ae50ae4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f3e8a20c-9205-422d-b68b-c87c232786ac",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Sahil Jhawar <sahil.jhawar448@gmail.com>"
+    }
+  }
+}
