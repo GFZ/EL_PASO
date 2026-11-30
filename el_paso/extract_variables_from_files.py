@@ -492,7 +492,7 @@ def _extract_data_from_h5(
                 logger.warning(
                     (
                         f"Data with name {info.name_or_column} was not found in file {file_path}!"
-                        "Available entries: {entries}"
+                        f"Available entries: {entries}"
                     ),
                     stacklevel=2,
                 )
