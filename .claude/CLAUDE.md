@@ -17,7 +17,7 @@ Python framework (GFZ Helmholtz Centre for Geosciences) for downloading, process
 - **Never run the full pytest suite.** Run only the tests covering the files you changed; see the `build-test-verify` skill for how to find them.
 - **Never run `bumpver` or otherwise cut/tag/push a release.** That is the user's call only, never an agent's.
 - Both rules above are enforced by a PreToolUse hook (`.claude/hooks/guard_bash.py`), which blocks unscoped `pytest` and any `bumpver` command.
-- Every new/changed source file needs an SPDX header (dual-licensed Apache-2.0 / LGPL-3.0-only, REUSE-compliant). See `create-pull-request`.
+- Every new/changed source file needs an SPDX header (Apache-2.0, REUSE-compliant). See `create-pull-request`.
 - Never hand-edit code between `# BEGIN GENERATED` / `# END GENERATED` markers, or docstring lines between `<!-- BEGIN GENERATED ... DOCS -->` / `<!-- END GENERATED ... DOCS -->` markers (in `el_paso/typing.py`, `el_paso/dataset/metadata.py`, `el_paso/dataset/dataset_implementations.py`). Change the data standard and let `hooks/generate_metadata_stubs.py` regenerate them. Enforced by its own PreToolUse hook (`.claude/hooks/guard_generated_markers.py`), which blocks any `Edit`/`Write` that would change content inside one of these blocks.
 - Public symbols are exported lazily via `lazy_loader`. Adding one means editing both halves of its package's `__init__.py`, plus the API docs page (see `export-public-api`).
 - Keep `import el_paso` cheap. Import heavy third-party packages (xarray, pandas, cdflib, scipy, IRBEM wrappers, ...) inside the function that needs them, with `# noqa: PLC0415`, or under `if TYPE_CHECKING:` when only used in annotations. Don't add them as module-level imports on the `import el_paso` path.

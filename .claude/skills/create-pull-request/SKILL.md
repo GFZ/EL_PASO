@@ -6,7 +6,7 @@ description: Prepare a change for a pull request against GFZ/EL_PASO, covering S
 # Creating a pull request
 
 ## License headers (REUSE/SPDX)
-Every new or changed source file needs an SPDX header. The project is dual-licensed Apache-2.0 / LGPL-3.0-only:
+Every new or changed source file needs an SPDX header. The project is licensed under Apache-2.0:
 ```python
 # SPDX-FileCopyrightText: {Year} GFZ Helmholtz Centre for Geosciences
 # SPDX-FileContributor: {Your Name}

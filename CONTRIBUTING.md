@@ -77,7 +77,7 @@ pre-commit run --all-files
 
 ## License headers (REUSE)
 
-This project is dual-licensed under Apache-2.0 and LGPL-3.0-only, and follows the [REUSE](https://reuse.software/) specification. Every source file needs an SPDX header, for example:
+This project is licensed under Apache-2.0 and follows the [REUSE](https://reuse.software/) specification. Every source file needs an SPDX header, for example:
 
 ```python
 # SPDX-FileCopyrightText: {Year} GFZ Helmholtz Centre for Geosciences
