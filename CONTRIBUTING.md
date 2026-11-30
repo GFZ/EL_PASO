@@ -28,7 +28,7 @@ Open a new issue and include:
 
 ## Development setup
 
-`EL-PASO` requires Python 3.12+ and uses [uv](https://docs.astral.sh/uv/) for dependency management. The `IRBEM` FORTRAN library is compiled automatically during install via the custom `hatchling` build hook (`hatch_build.py`, `_irbem_build.py`).
+`EL-PASO` requires Python 3.12+ and uses [uv](https://docs.astral.sh/uv/) for dependency management. The `IRBEM` FORTRAN library comes from the [`irbem-elpaso`](https://github.com/radiation-belts/IRBEM) dependency, which compiles it during install (this needs `gfortran` and `make`).
 
 ```bash
 git clone https://github.com/GFZ/EL_PASO.git
