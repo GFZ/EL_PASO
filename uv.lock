@@ -1147,7 +1147,7 @@ requires-dist = [
     { name = "colorcet", specifier = ">=3.2.1" },
     { name = "dotenv", specifier = ">=0.9.9" },
     { name = "gitpython", specifier = "==3.2.1" },
-    { name = "irbem-elpaso", git = "https://github.com/radiation-belts/IRBEM.git?rev=d52bf9a" },
+    { name = "irbem-elpaso", git = "https://github.com/radiation-belts/IRBEM.git?rev=33be1ec58a652662b57c13242b0c4090d749d95c" },
     { name = "joblib", specifier = ">=1.4.0" },
     { name = "lazy-loader", specifier = ">=0.6" },
     { name = "matplotlib", specifier = ">=3.10.8" },
@@ -1656,8 +1656,8 @@ wheels = [
 
 [[package]]
 name = "irbem-elpaso"
-version = "0.1.0"
-source = { git = "https://github.com/radiation-belts/IRBEM.git?rev=d52bf9a#d52bf9a76edd3eb1efc66101b79b692f9f71d080" }
+version = "1.0.0"
+source = { git = "https://github.com/radiation-belts/IRBEM.git?rev=33be1ec58a652662b57c13242b0c4090d749d95c#33be1ec58a652662b57c13242b0c4090d749d95c" }
 dependencies = [
     { name = "numpy" },
     { name = "python-dateutil" },

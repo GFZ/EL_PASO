@@ -13,6 +13,7 @@ importable for existing code.
 from irbem import (
     DEFAULT_LIBIRBEM_PATH,
     EXT_MODELS,
+    FORTRAN_BAD_VALUE,
     Coords,
     DriftLossConeOutput,
     DriftLossConeStatus,
@@ -31,7 +32,6 @@ from irbem import (
     MakeLstarShellSplittingOutput,
     TraceFieldLineOutput,
 )
-from irbem.irbem import FORTRAN_BAD_VALUE
 
 __all__ = [
     "DEFAULT_LIBIRBEM_PATH",
