@@ -42,6 +42,7 @@ dependencies = [
     "pyspedas>=2.1.5",
     "lazy-loader>=0.6",
     "colorcet>=3.2.1",
+    "irbem-elpaso @ git+https://github.com/radiation-belts/IRBEM.git@d52bf9a",
 ]
 license = "(Apache-2.0 OR LGPL-3.0-only)"
 license-files = ["LICENSES/*"]
@@ -65,13 +66,15 @@ el_paso = "el_paso.cli.app:main"
 [tool.hatch.version]
 path = "el_paso/__init__.py"
 
+# irbem-elpaso is pinned to a git commit until it is published on PyPI.
+[tool.hatch.metadata]
+allow-direct-references = true
+
 [tool.hatch.build.targets.wheel]
 packages = ["el_paso"]
 
 [tool.hatch.build.targets.sdist]
 exclude = [".claude"]
-
-[tool.hatch.build.hooks.custom]
 
 [project.urls]
 Homepage = "https://github.com/GFZ/EL_PASO"

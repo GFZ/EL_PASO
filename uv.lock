@@ -1097,6 +1097,7 @@ dependencies = [
     { name = "colorcet" },
     { name = "dotenv" },
     { name = "gitpython" },
+    { name = "irbem-elpaso" },
     { name = "joblib" },
     { name = "lazy-loader" },
     { name = "matplotlib" },
@@ -1146,6 +1147,7 @@ requires-dist = [
     { name = "colorcet", specifier = ">=3.2.1" },
     { name = "dotenv", specifier = ">=0.9.9" },
     { name = "gitpython", specifier = "==3.2.1" },
+    { name = "irbem-elpaso", git = "https://github.com/radiation-belts/IRBEM.git?rev=d52bf9a" },
     { name = "joblib", specifier = ">=1.4.0" },
     { name = "lazy-loader", specifier = ">=0.6" },
     { name = "matplotlib", specifier = ">=3.10.8" },
@@ -1650,6 +1652,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/c9/7c/6db60eddf38547353b06d57941f5eee22a990640ce30479fd71a810507f2/ipywidgets-8.1.9.tar.gz", hash = "sha256:bcccba38a6ec3253f7a39c943cea5b9ad01999ce071396171adbc51c6a6a8613", size = 117252, upload-time = "2026-08-18T08:54:24.123Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c3/55/298e9b3b864a198234997e87a1471c1b17d7f3546ace6d18fb5cf1ce24b2/ipywidgets-8.1.9-py3-none-any.whl", hash = "sha256:f2b8cbcaae10252b809fbe4d7470db75c09b769a32cbf816d20e5ca6d3c5a79d", size = 140101, upload-time = "2026-08-18T08:54:22.339Z" },
+]
+
+[[package]]
+name = "irbem-elpaso"
+version = "0.1.0"
+source = { git = "https://github.com/radiation-belts/IRBEM.git?rev=d52bf9a#d52bf9a76edd3eb1efc66101b79b692f9f71d080" }
+dependencies = [
+    { name = "numpy" },
+    { name = "python-dateutil" },
 ]
 
 [[package]]
