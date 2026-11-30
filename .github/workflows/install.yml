@@ -38,7 +38,7 @@ jobs:
 
       - name: Check libirbem.so is present
         run: |
-          test -f el_paso/libirbem.so && echo "libirbem.so found" || { echo "libirbem.so NOT found" >&2; exit 1; }
+          python -c "import irbem, pathlib, sys; p = pathlib.Path(irbem.DEFAULT_LIBIRBEM_PATH); print(p); sys.exit(0 if p.is_file() else 'libirbem.so NOT found')"
 
       - name: Test import
         run: |

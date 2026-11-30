@@ -63,7 +63,7 @@ jobs:
 
       - name: Check libirbem.so is present in image
         run: |
-          sudo apptainer exec ${{ env.IMAGE_NAME }}.sif test -f /opt/el_paso/el_paso/libirbem.so  && echo "libirbem.so found" || { echo "libirbem.so NOT found" >&2; exit 1; }
+          sudo apptainer exec --no-mount cwd ${{ env.IMAGE_NAME }}.sif python -c "import irbem, pathlib, sys; p = pathlib.Path(irbem.DEFAULT_LIBIRBEM_PATH); print(p); sys.exit(0 if p.is_file() else 'libirbem.so NOT found')"
 
       - name: Test import in image
         run: |
