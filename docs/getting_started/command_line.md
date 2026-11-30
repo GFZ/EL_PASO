@@ -17,6 +17,7 @@ el-paso process poes meped 2013-03-16 2013-03-16T23:59:59
 el-paso plot poes meped 2013-03-16 2013-03-16T23:59:59
 el-paso list-satellites poes meped
 el-paso list-variables                    # internal variable names for plotting
+el-paso inspect FILE_OR_URL               # variables, units and metadata of a data file
 ```
 
 ```asciinema-player
@@ -316,6 +317,49 @@ fig.savefig("quicklook.png")
 ```
 
 Importing `el_paso` does not import matplotlib; it is loaded the first time you plot.
+
+## Inspecting a data file
+
+`el-paso inspect` lists the variables of a CDF, HDF5, netCDF or ASCII file, with their dtype,
+shape, units, fill value, time dependence, dependencies and description. It reads only the metadata (a few rows for
+ASCII files), so it is quick on large files. This is usually the first step of
+[writing a new recipe](#giving-your-own-recipe-a-command-line):
+
+```bash
+el-paso inspect rbspa_rel04_ect-mageis-L3_20170101_v9.1.0.cdf
+el-paso inspect omni.txt --sep '\s+' --skiprows 3 --no-header
+```
+
+With `--metadata`, a *File metadata* panel above the table lists every file-level attribute under its name in the
+file: the global attributes of a CDF or netCDF file, the root attributes of an HDF5 file, or the
+string values of the JSON comment header of a LANL ASCII file. Any other ASCII
+header (`#` comment lines, or the lines skipped with `--skiprows`) is shown as text.
+If pandas cannot read an ASCII file as a table, the error suggests using the `--sep` and `--skiprows` to try.
+
+LANL ASCII files (GPS CXD, LANL GeoGrid) document their whitespace-separated columns in that JSON
+header (`START_COLUMN`, `DIMENSION`, `UNITS`, `FILL_VALUE`, `DEPEND_1`), so their variables are
+listed from the header, under the names the recipes' custom extractors use.
+
+### Inspecting a remote file
+
+Pass a URL instead of a path and the file is downloaded first, with the same download methods as
+`ep.download`: `ftp://` URLs use FTP, ESA Space Weather Service content URLs use the ESA API, and
+any other `http(s)://` URL is fetched from its directory listing page (so the parent directory
+must list the file, as CDAWeb and most mission archives do).
+
+```bash
+el-paso inspect https://data.elfin.ucla.edu/ela/l2/epd/fast/electron/2022/ela_l2_epdef_20220101_v01.cdf
+el-paso inspect https://example.org/erg/file.cdf --auth-env ERG_USER:ERG_PASSWORD
+el-paso inspect ftp://ftp.example.org/pub/kp.txt.gz --download-dir ~/el_paso_raw
+```
+
+The file is downloaded to `~/.elpaso/inspect/<host>/<path of the URL>`, next to el-paso's other
+downloaded data, unless `--download-dir` names another directory. A file already there is reused,
+not downloaded again. For servers that need a
+login, `--auth-env` takes the *names* of the environment variables holding the username and
+password (the client ID and secret for ESA), so the credentials never appear on the command line.
+A `.gz` file from FTP or ESA is decompressed. The ESA HAPI server serves time ranges rather than
+files, so use `ep.download` for it.
 
 ## Shell completion
 
