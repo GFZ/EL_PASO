@@ -18,7 +18,7 @@ def compute_LCDS(
     indices_solar_wind: dict[str, ep.Variable] | None = None,
     search_params: mag_utils.LCDSSearchParams | None = None,
     *,
-    irbem_lib_path: str | Path = Path(ep.__file__).parent / "libirbem.so",
+    irbem_lib_path: str | Path | None = None,
     num_cores: int = 12,
 ) -> tuple[ep.Variable, ep.Variable]:
     """Computes the last closed drift shell (LCDS) and its second adiabatic invariant K.
@@ -38,7 +38,8 @@ def compute_LCDS(
             loaded automatically.
         search_params (mag_utils.LCDSSearchParams | None): The settings of the radial search.
             Defaults to None, which uses the settings of Kellerman's LCDS2 routine.
-        irbem_lib_path (str | Path): The file path to the compiled IRBEM library.
+        irbem_lib_path (str | Path | None): The file path to the compiled IRBEM library. Defaults to None,
+            which uses the library bundled with the irbem package.
         num_cores (int): The number of CPU cores used to parallelize over time steps.
 
     Returns:

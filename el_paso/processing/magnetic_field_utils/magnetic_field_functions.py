@@ -62,15 +62,15 @@ class IrbemInput:
             library's behavior.
         num_cores (int): The number of CPU cores to use for parallel processing.
             Defaults to 4.
-        irbem_lib_path (str|Path): The file path to the compiled IRBEM library.
-            Defaults to the 'libirbem.so' located in the same directory as the el_paso package.
+        irbem_lib_path (str | Path | None): The file path to the compiled IRBEM library.
+            Defaults to None, which uses the 'libirbem.so' bundled with the irbem package.
     """
 
     magnetic_field: MagneticField
     maginput: dict[MagInputKeys, NDArray[np.float64]]
     irbem_options: IrbemOptions
     num_cores: int = 4
-    irbem_lib_path: str | Path = str(Path(ep.__file__).parent / "libirbem.so")
+    irbem_lib_path: str | Path | None = None
 
 
 class IrbemOutput(NamedTuple):

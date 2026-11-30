@@ -61,7 +61,7 @@ def compute_magnetic_field_variables(
     energy_var: Variable | None = None,
     particle_species: Literal["electron", "proton"] | None = None,
     *,
-    irbem_lib_path: str | Path = Path(ep.__file__).parent / "libirbem.so",
+    irbem_lib_path: str | Path | None = None,
     cache_dir: str | Path | None = "_default_",
     overwrite_cache: bool = False,
 ) -> dict[str, Variable]:
@@ -101,8 +101,8 @@ def compute_magnetic_field_variables(
         particle_species (Literal["electron", "proton"] | None): Optional. The
             species of particle (e.g., "electron", "proton"). Required if "InvMu"
             is requested. Defaults to None.
-        irbem_lib_path (str | Path): Optional. The file path to the IRBEM library (e.g., "libirbem.so"). Defaults to a
-            path relative to the el_paso package.
+        irbem_lib_path (str | Path | None): Optional. The file path to the IRBEM library (e.g., "libirbem.so").
+            Defaults to None, which uses the library bundled with the irbem package.
         cache_dir (str | Path | None): Directory for disk caching of results.
             ``"default"`` uses ``$HOME/.elpaso/joblib_cache``.  Pass an explicit
             path to use a custom location, or ``None`` to disable caching.
@@ -196,15 +196,10 @@ def _compute_core(
     energy_var: Variable | None = None,
     particle_species: Literal["electron", "proton"] | None = None,
     *,
-    irbem_lib_path: str | Path = Path(ep.__file__).parent / "libirbem.so",
+    irbem_lib_path: str | Path | None = None,
 ) -> dict[str, Variable]:
-    if not Path(irbem_lib_path).is_file():
+    if irbem_lib_path is not None and not Path(irbem_lib_path).is_file():
         msg = f"No library object found under the provided irbem_lib_path: {irbem_lib_path}"
-        logger.warning(
-            "Ideally this should not happen if the default path is used. If you installed "
-            "the package in editable mode, 'libirbem.so' can be found in the ./build/lib/ directory. "
-            "Check if the file exists at the provided path."
-        )
         raise FileNotFoundError(msg)
 
     mag_variables_to_compute = [
