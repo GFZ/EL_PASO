@@ -1147,7 +1147,7 @@ requires-dist = [
     { name = "colorcet", specifier = ">=3.2.1" },
     { name = "dotenv", specifier = ">=0.9.9" },
     { name = "gitpython", specifier = "==3.2.1" },
-    { name = "irbem-elpaso", git = "https://github.com/radiation-belts/IRBEM.git?rev=33be1ec58a652662b57c13242b0c4090d749d95c" },
+    { name = "irbem-elpaso", specifier = ">=1.0.0" },
     { name = "joblib", specifier = ">=1.4.0" },
     { name = "lazy-loader", specifier = ">=0.6" },
     { name = "matplotlib", specifier = ">=3.10.8" },
@@ -1657,11 +1657,12 @@ wheels = [
 [[package]]
 name = "irbem-elpaso"
 version = "1.0.0"
-source = { git = "https://github.com/radiation-belts/IRBEM.git?rev=33be1ec58a652662b57c13242b0c4090d749d95c#33be1ec58a652662b57c13242b0c4090d749d95c" }
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
     { name = "python-dateutil" },
 ]
+sdist = { url = "https://files.pythonhosted.org/packages/ca/33/23299d3d76e60199abe1ad95234d79e965eab2f8a61600d507baee8d7285/irbem_elpaso-1.0.0.tar.gz", hash = "sha256:a61302401784cb36959d0a29f999d594e87e5ca48a5b53ab0d463d1384dd0619", size = 1716829, upload-time = "2026-12-01T11:34:41.391Z" }
 
 [[package]]
 name = "isodate"

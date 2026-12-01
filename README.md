@@ -93,11 +93,11 @@ EL-PASO uses [uv](https://docs.astral.sh/uv/) for environment and dependency man
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-EL-PASO depends on [`irbem-elpaso`](https://github.com/radiation-belts/IRBEM), which compiles the IRBEM Fortran library when it is installed, so a Fortran compiler (`gfortran`) and `make` must be available on your `PATH`. Until `irbem-elpaso` is published on PyPI it is installed from GitHub, which also needs `git`. For example:
+EL-PASO depends on [`irbem-elpaso`](https://github.com/radiation-belts/IRBEM), which compiles the IRBEM Fortran library when it is installed, so a Fortran compiler (`gfortran`) and `make` must be available on your `PATH`. For example:
 
 ```bash
 # Debian/Ubuntu
-sudo apt install gfortran make git
+sudo apt install gfortran make
 
 # macOS (Homebrew)
 brew install gcc make
