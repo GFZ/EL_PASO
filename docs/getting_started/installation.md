@@ -15,7 +15,7 @@ EL-PASO uses [uv](https://docs.astral.sh/uv/) for environment and dependency man
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-Installing EL-PASO also compiles the IRBEM Fortran library, so a Fortran compiler (`gfortran`) and `make` must be available on your `PATH`. For example:
+EL-PASO depends on [`irbem-elpaso`](https://github.com/radiation-belts/IRBEM), which compiles the IRBEM Fortran library when it is installed, so a Fortran compiler (`gfortran`) and `make` must be available on your `PATH`. For example:
 
 ```bash
 # Debian/Ubuntu

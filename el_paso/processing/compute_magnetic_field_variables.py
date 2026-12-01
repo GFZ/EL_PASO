@@ -26,6 +26,8 @@ from el_paso.typing import MagFieldVarTypes, MagneticFieldLiteral
 from el_paso.utils import make_dict_hashable, timed_function
 
 if TYPE_CHECKING:
+    import irbem
+
     from el_paso.typing import VariablesDict
 
 logger = logging.getLogger(__name__)
@@ -54,14 +56,14 @@ def compute_magnetic_field_variables(
     time_var: Variable,
     xgeo_var: Variable,
     variables_to_compute: VariableRequest,
-    irbem_options: mag_utils.IrbemOptions,
+    irbem_options: irbem.IrbemOptions,
     num_cores: int,
     indices_solar_wind: VariablesDict | None = None,
     pa_local_var: Variable | None = None,
     energy_var: Variable | None = None,
     particle_species: Literal["electron", "proton"] | None = None,
     *,
-    irbem_lib_path: str | Path = Path(ep.__file__).parent / "libirbem.so",
+    irbem_lib_path: str | Path | None = None,
     cache_dir: str | Path | None = "_default_",
     overwrite_cache: bool = False,
 ) -> dict[str, Variable]:
@@ -86,7 +88,7 @@ def compute_magnetic_field_variables(
         variables_to_compute (Sequence[tuple[MagFieldVarTypes, str | mag_utils.MagneticField]]):
             A sequence of tuples, where each tuple specifies a variable to compute. The first element is the
             variable type (e.g., "Lstar"), and the second is the magnetic field model to use (e.g., "IGRF").
-        irbem_options (mag_utils.IrbemOptions): The IRBEM-LIB options for the IRBEM
+        irbem_options (irbem.IrbemOptions): The IRBEM-LIB options for the IRBEM
             library calls, controlling aspects like model selection, bounce tracing, etc.
         num_cores (int): The number of CPU cores to use for parallel processing
             within IRBEM calls.
@@ -101,8 +103,8 @@ def compute_magnetic_field_variables(
         particle_species (Literal["electron", "proton"] | None): Optional. The
             species of particle (e.g., "electron", "proton"). Required if "InvMu"
             is requested. Defaults to None.
-        irbem_lib_path (str | Path): Optional. The file path to the IRBEM library (e.g., "libirbem.so"). Defaults to a
-            path relative to the el_paso package.
+        irbem_lib_path (str | Path | None): Optional. The file path to the IRBEM library (e.g., "libirbem.so").
+            Defaults to None, which uses the library bundled with the irbem package.
         cache_dir (str | Path | None): Directory for disk caching of results.
             ``"default"`` uses ``$HOME/.elpaso/joblib_cache``.  Pass an explicit
             path to use a custom location, or ``None`` to disable caching.
@@ -189,22 +191,17 @@ def _compute_core(
     time_var: Variable,
     xgeo_var: Variable,
     variables_to_compute: VariableRequest,
-    irbem_options: mag_utils.IrbemOptions,
+    irbem_options: irbem.IrbemOptions,
     num_cores: int,
     indices_solar_wind: VariablesDict | None = None,
     pa_local_var: Variable | None = None,
     energy_var: Variable | None = None,
     particle_species: Literal["electron", "proton"] | None = None,
     *,
-    irbem_lib_path: str | Path = Path(ep.__file__).parent / "libirbem.so",
+    irbem_lib_path: str | Path | None = None,
 ) -> dict[str, Variable]:
-    if not Path(irbem_lib_path).is_file():
+    if irbem_lib_path is not None and not Path(irbem_lib_path).is_file():
         msg = f"No library object found under the provided irbem_lib_path: {irbem_lib_path}"
-        logger.warning(
-            "Ideally this should not happen if the default path is used. If you installed "
-            "the package in editable mode, 'libirbem.so' can be found in the ./build/lib/ directory. "
-            "Check if the file exists at the provided path."
-        )
         raise FileNotFoundError(msg)
 
     mag_variables_to_compute = [

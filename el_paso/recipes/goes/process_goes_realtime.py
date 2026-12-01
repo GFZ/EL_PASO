@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
 
+import irbem
 import numpy as np
 from astropy import units as u
 from numpy.typing import NDArray
@@ -248,10 +249,8 @@ def process_goes_real_time(
     if calculate_Lstar:
         variables_to_compute.append(("L_star", mag_field))
 
-    irbem_options = ep.processing.magnetic_field_utils.IrbemOptions(
-        lstar_quantity=ep.processing.magnetic_field_utils.LstarQuantity.LSTAR
-        if calculate_Lstar
-        else ep.processing.magnetic_field_utils.LstarQuantity.NONE,
+    irbem_options = irbem.IrbemOptions(
+        lstar_quantity=irbem.LstarQuantity.LSTAR if calculate_Lstar else irbem.LstarQuantity.NONE,
     )
 
     magnetic_field_variables = ep.processing.compute_magnetic_field_variables(

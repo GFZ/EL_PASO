@@ -42,8 +42,9 @@ dependencies = [
     "pyspedas>=2.1.5",
     "lazy-loader>=0.6",
     "colorcet>=3.2.1",
+    "irbem-elpaso>=1.0.0",
 ]
-license = "(Apache-2.0 OR LGPL-3.0-only)"
+license = "Apache-2.0"
 license-files = ["LICENSES/*"]
 
 classifiers = [
@@ -70,8 +71,6 @@ packages = ["el_paso"]
 
 [tool.hatch.build.targets.sdist]
 exclude = [".claude"]
-
-[tool.hatch.build.hooks.custom]
 
 [project.urls]
 Homepage = "https://github.com/GFZ/EL_PASO"

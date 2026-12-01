@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
+import irbem
 import numpy as np
 from astropy import units as u
 
@@ -227,7 +228,7 @@ def process_goes_r_mps_high(
 
     # calculate xGEO
     datetimes = [datetime.fromtimestamp(t, tz=timezone.utc) for t in binned_time_var.get_data(ep.units.posixtime)]
-    xgeo_data = ep.processing.magnetic_field_utils.Coords().transform(
+    xgeo_data = irbem.Coords().transform(
         datetimes,
         ephe_vars["xgse"].get_data(ep.units.RE).astype(np.float64),
         ep.IRBEM_SYSAXIS_GSE,
@@ -288,10 +289,8 @@ def process_goes_r_mps_high(
     if calculate_Lstar:
         variables_to_compute.append(("L_star", mag_field))
 
-    irbem_options = ep.processing.magnetic_field_utils.IrbemOptions(
-        lstar_quantity=ep.processing.magnetic_field_utils.LstarQuantity.LSTAR
-        if calculate_Lstar
-        else ep.processing.magnetic_field_utils.LstarQuantity.NONE,
+    irbem_options = irbem.IrbemOptions(
+        lstar_quantity=irbem.LstarQuantity.LSTAR if calculate_Lstar else irbem.LstarQuantity.NONE,
     )
 
     magnetic_field_variables = ep.processing.compute_magnetic_field_variables(

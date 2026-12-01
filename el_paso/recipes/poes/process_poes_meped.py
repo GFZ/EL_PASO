@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
 
+import irbem
 import numpy as np
 from astropy import units as u
 
@@ -195,7 +196,7 @@ def process_poes_meped_electron(
     xGDZ_arr = np.stack(
         (variables["alt"].get_data(), variables["lat"].get_data(), variables["lon"].get_data())
     ).T.astype(np.float64)
-    model_coord = ep.processing.magnetic_field_utils.Coords()
+    model_coord = irbem.Coords()
 
     # convert time_array to datetimes for transform function
     time_var_datetime = [
@@ -220,10 +221,8 @@ def process_poes_meped_electron(
     if calculate_Lstar:
         variables_to_compute.append(("L_star", mag_field))
 
-    irbem_options = ep.processing.magnetic_field_utils.IrbemOptions(
-        lstar_quantity=ep.processing.magnetic_field_utils.LstarQuantity.LSTAR
-        if calculate_Lstar
-        else ep.processing.magnetic_field_utils.LstarQuantity.NONE,
+    irbem_options = irbem.IrbemOptions(
+        lstar_quantity=irbem.LstarQuantity.LSTAR if calculate_Lstar else irbem.LstarQuantity.NONE,
     )
 
     magnetic_field_variables = ep.processing.compute_magnetic_field_variables(

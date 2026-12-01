@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
 
+import irbem
 import numpy as np
 from astropy import units as u
 
@@ -189,7 +190,7 @@ def process_dmsp_ssj_electrons(
     ).T
 
     datetimes = [datetime.fromtimestamp(t, tz=timezone.utc) for t in binned_time_var.get_data(ep.units.posixtime)]
-    xgeo_data = ep.processing.magnetic_field_utils.Coords().transform(
+    xgeo_data = irbem.Coords().transform(
         datetimes,
         geo_spherical,
         ep.IRBEM_SYSAXIS_SPH,
@@ -231,7 +232,7 @@ def process_dmsp_ssj_electrons(
         pa_local_var=local_pa_var,
         particle_species="electron",
         variables_to_compute=variables_to_compute,
-        irbem_options=ep.processing.magnetic_field_utils.IrbemOptions(),
+        irbem_options=irbem.IrbemOptions(),
         num_cores=num_cores,
     )
 

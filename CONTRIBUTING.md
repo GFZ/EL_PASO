@@ -28,7 +28,7 @@ Open a new issue and include:
 
 ## Development setup
 
-`EL-PASO` requires Python 3.12+ and uses [uv](https://docs.astral.sh/uv/) for dependency management. The `IRBEM` FORTRAN library is compiled automatically during install via the custom `hatchling` build hook (`hatch_build.py`, `_irbem_build.py`).
+`EL-PASO` requires Python 3.12+ and uses [uv](https://docs.astral.sh/uv/) for dependency management. The `IRBEM` FORTRAN library comes from the [`irbem-elpaso`](https://github.com/radiation-belts/IRBEM) dependency, which compiles it during install (this needs `gfortran` and `make`).
 
 ```bash
 git clone https://github.com/GFZ/EL_PASO.git
@@ -77,7 +77,7 @@ pre-commit run --all-files
 
 ## License headers (REUSE)
 
-This project is dual-licensed under Apache-2.0 and LGPL-3.0-only, and follows the [REUSE](https://reuse.software/) specification. Every source file needs an SPDX header, for example:
+This project is licensed under Apache-2.0 and follows the [REUSE](https://reuse.software/) specification. Every source file needs an SPDX header, for example:
 
 ```python
 # SPDX-FileCopyrightText: {Year} GFZ Helmholtz Centre for Geosciences

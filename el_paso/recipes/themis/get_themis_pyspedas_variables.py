@@ -17,10 +17,10 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 from astropy import units as u
+from irbem import Coords
 from pyspedas.projects import themis
 
 import el_paso as ep
-from el_paso.processing.magnetic_field_utils.irbem import Coords
 from el_paso.pyspedas_utils import (
     build_trange,
     load_with_local_fallback,

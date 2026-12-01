@@ -18,6 +18,9 @@ on:
 permissions:
   contents: read
 
+env:
+  IRBEM_MARCH_NATIVE: "0"
+
 jobs:
   ruff:
     if: github.event.action != 'labeled' || github.event.label.name == 'run-standard-tests' || github.event.label.name == 'run-network-tests'
@@ -43,6 +46,7 @@ jobs:
         uses: astral-sh/setup-uv@main
         with:
           enable-cache: true
+          cache-suffix: irbem-portable
 
       - name: Set up Python
         run: uv python install 3.12
@@ -73,6 +77,7 @@ jobs:
         uses: astral-sh/setup-uv@v7
         with:
           python-version: ${{ matrix.python-version }}
+          cache-suffix: irbem-portable
 
       - name: Install dependencies
         run: |

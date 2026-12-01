@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 import el_paso as ep
+import irbem
 import numpy as np
 import pytest
 from astropy import units as u
@@ -50,7 +51,7 @@ def test_magnetic_field(mag_field: Literal["T89", "OP77", "TS04", "T01s"]):
         time_var=time_var,
         xgeo_var=xgeo_var,
         variables_to_compute=variables_to_compute,
-        irbem_options=ep.processing.magnetic_field_utils.IrbemOptions(),
+        irbem_options=irbem.IrbemOptions(),
         num_cores=12,
     )
 
@@ -83,7 +84,7 @@ def test_mlt_mlt_eq_equal():
         time_var=time_var,
         xgeo_var=xgeo_var,
         variables_to_compute=variables_to_compute,
-        irbem_options=ep.processing.magnetic_field_utils.IrbemOptions(),
+        irbem_options=irbem.IrbemOptions(),
         num_cores=12,
     )
 
@@ -121,9 +122,9 @@ def test_drift_loss_cone_equals_bounce_loss_cone_in_centred_dipole():
     # With no South Atlantic Anomaly, every longitude on a drift shell has the same foot point field, so nothing
     # mirrors lower anywhere else on the drift than it does locally: the two loss cones coincide.
     time_var, xgeo_var = _leo_request([(-40, -20), (-33, 10), (55, 100), (-55, 150)])
-    irbem_options = ep.processing.magnetic_field_utils.IrbemOptions(
+    irbem_options = irbem.IrbemOptions(
         drift_shell_resolution=1,
-        internal_field_model=ep.processing.magnetic_field_utils.InternalFieldModel.CENTERED_DIPOLE,
+        internal_field_model=irbem.InternalFieldModel.CENTERED_DIPOLE,
     )
 
     out = ep.processing.compute_magnetic_field_variables(
@@ -141,7 +142,7 @@ def test_drift_loss_cone_equals_bounce_loss_cone_in_centred_dipole():
 def test_drift_loss_cone_in_igrf():
     # Two points under the South Atlantic Anomaly and two well away from it.
     time_var, xgeo_var = _leo_request([(-40, -20), (-33, 10), (55, 100), (-55, 150)])
-    irbem_options = ep.processing.magnetic_field_utils.IrbemOptions(drift_shell_resolution=1)
+    irbem_options = irbem.IrbemOptions(drift_shell_resolution=1)
 
     out = ep.processing.compute_magnetic_field_variables(
         time_var, xgeo_var, LOSS_CONE_REQUEST, irbem_options, num_cores=4, cache_dir=None
@@ -176,13 +177,11 @@ def test_lm_keeps_magnitude_of_flagged_values():
     # IRBEM negates Lm when the mirror point is in the loss cone, but the magnitude still names the drift shell,
     # so L_m keeps it instead of turning it into NaN.
     time_var, xgeo_var = _leo_request([(lat, -91.25) for lat in (41, 45, 57, 69, 75)])
-    irbem_options = ep.processing.magnetic_field_utils.IrbemOptions(
-        lstar_quantity=ep.processing.magnetic_field_utils.LstarQuantity.NONE
-    )
+    irbem_options = irbem.IrbemOptions(lstar_quantity=irbem.LstarQuantity.NONE)
 
     x_geo = xgeo_var.get_data(ep.units.RE)
     raw_lm = (
-        ep.processing.magnetic_field_utils.irbem.MagFields(kext=0, sysaxes=ep.IRBEM_SYSAXIS_GEO, options=irbem_options)
+        irbem.MagFields(kext=0, sysaxes=ep.IRBEM_SYSAXIS_GEO, options=irbem_options)
         .make_lstar_shell_splitting(
             [datetime.fromtimestamp(t, tz=timezone.utc) for t in time_var.get_data(ep.units.posixtime)],
             {"x1": x_geo[:, 0], "x2": x_geo[:, 1], "x3": x_geo[:, 2]},
@@ -214,7 +213,7 @@ def test_loss_cone_uses_weaker_foot_point():
     # The first two points lie on field lines whose southern end is in the South Atlantic Anomaly, where the weaker
     # foot point field is below the local one and the whole locally observed distribution is inside the loss cone.
     time_var, xgeo_var = _leo_request([(20, -60), (40, -60), (55, 100), (-40, -20), (-55, 150)])
-    irbem_options = ep.processing.magnetic_field_utils.IrbemOptions(drift_shell_resolution=1)
+    irbem_options = irbem.IrbemOptions(drift_shell_resolution=1)
 
     out = ep.processing.compute_magnetic_field_variables(
         time_var,
@@ -226,9 +225,7 @@ def test_loss_cone_uses_weaker_foot_point():
     )
 
     x_geo = xgeo_var.get_data(ep.units.RE)
-    reference = ep.processing.magnetic_field_utils.irbem.MagFields(
-        kext=0, sysaxes=ep.IRBEM_SYSAXIS_GEO, options=irbem_options
-    ).drift_loss_cone(
+    reference = irbem.MagFields(kext=0, sysaxes=ep.IRBEM_SYSAXIS_GEO, options=irbem_options).drift_loss_cone(
         [datetime.fromtimestamp(t, tz=timezone.utc) for t in time_var.get_data(ep.units.posixtime)],
         {"x1": x_geo[:, 0], "x2": x_geo[:, 1], "x3": x_geo[:, 2]},
         {"Kp": np.zeros(len(x_geo))},

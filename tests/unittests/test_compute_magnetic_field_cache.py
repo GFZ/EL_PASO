@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 from astropy import units as u
 from el_paso.cache import _CACHE_SUBDIR, cleanup_stale_cache, clear_cache, get_cache_dir
-from el_paso.processing.magnetic_field_utils import IrbemOptions
+from irbem import IrbemOptions
 
 if TYPE_CHECKING:
     from pathlib import Path

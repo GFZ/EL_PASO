@@ -10,11 +10,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
 
+import irbem
 import numpy as np
 from astropy import units as u
+from irbem import IrbemOptions, LstarQuantity
 
 import el_paso as ep
-from el_paso.processing.magnetic_field_utils import IrbemOptions, LstarQuantity
 from el_paso.recipes.solar_wind_indices.process_solar_wind_indices import process_solar_wind_indices
 
 logging.captureWarnings(capture=True)
@@ -187,7 +188,7 @@ def process_elfin_epd_electrons(
     datetimes = [datetime.fromtimestamp(t, tz=timezone.utc) for t in binned_time_var.get_data(ep.units.posixtime)]
     pos_gei_km = state_vars["pos_gei"].get_data(u.km).astype(np.float64)
 
-    xgeo_data = ep.processing.magnetic_field_utils.Coords().transform(
+    xgeo_data = irbem.Coords().transform(
         datetimes,
         pos_gei_km,
         ep.IRBEM_SYSAXIS_GEI,
@@ -199,7 +200,7 @@ def process_elfin_epd_electrons(
     # Converting cartesian units to Re first and then to spherical-geocentric.
     pos_gei_re = state_vars["pos_gei"].get_data(ep.units.RE).astype(np.float64)
 
-    geo_sph_data = ep.processing.magnetic_field_utils.Coords().transform(
+    geo_sph_data = irbem.Coords().transform(
         datetimes,
         pos_gei_re,
         ep.IRBEM_SYSAXIS_GEI,

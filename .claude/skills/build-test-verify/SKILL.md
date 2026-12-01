@@ -14,7 +14,7 @@ uv sync --locked                                  # same as CI
 .venv/bin/python examples/minimal_example.py      # verifies the install
 .venv/bin/pre-commit install                      # once per checkout, before making changes
 ```
-`uv sync --locked` creates `.venv` with the package (editable), the locked dependencies, and the `dev` group: pytest, ruff, ty, pre-commit, reuseify, coverage. It also compiles `libirbem.so` via the custom `hatchling` build hook. If this step fails, the problem is the Fortran build, not your Python change. (A plain `uv pip install -e .` installs the package but none of the dev tools.)
+`uv sync --locked` creates `.venv` with the package (editable), the locked dependencies, and the `dev` group: pytest, ruff, ty, pre-commit, reuseify, coverage. Installing the `irbem-elpaso` dependency compiles `libirbem.so`. If this step fails, the problem is the Fortran build, not your Python change. (A plain `uv pip install -e .` installs the package but none of the dev tools.)
 
 ## Tests: run only the tests for the files you changed, never the full suite
 **Never run bare `pytest`** (it runs every unit test listed in `pytest.ini`'s `testpaths`) **or `pytest tests`** (that adds the system and comparison tests too). A PreToolUse hook (`.claude/hooks/guard_bash.py`) blocks both.

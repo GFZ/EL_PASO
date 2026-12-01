@@ -4,6 +4,8 @@
 # SPDX-License-Identifier: Apache-2.0
 from pathlib import Path
 
+import irbem
+
 import el_paso as ep
 import el_paso.processing.magnetic_field_utils as mag_utils
 from el_paso.typing import MagneticFieldLiteral
@@ -14,11 +16,11 @@ def compute_LCDS(
     time_var: ep.Variable,
     pa_eq_var: ep.Variable,
     mag_field: MagneticFieldLiteral,
-    irbem_options: mag_utils.IrbemOptions,
+    irbem_options: irbem.IrbemOptions,
     indices_solar_wind: dict[str, ep.Variable] | None = None,
-    search_params: mag_utils.LCDSSearchParams | None = None,
+    search_params: irbem.LCDSSearchParams | None = None,
     *,
-    irbem_lib_path: str | Path = Path(ep.__file__).parent / "libirbem.so",
+    irbem_lib_path: str | Path | None = None,
     num_cores: int = 12,
 ) -> tuple[ep.Variable, ep.Variable]:
     """Computes the last closed drift shell (LCDS) and its second adiabatic invariant K.
@@ -32,13 +34,14 @@ def compute_LCDS(
         pa_eq_var (ep.Variable): The variable containing the equatorial pitch angles, one row
                                  per time step.
         mag_field (MagneticFieldLiteral): The magnetic field model to use (e.g. "T89", "TS04").
-        irbem_options (mag_utils.IrbemOptions): The IRBEM-LIB options of the calculation.
+        irbem_options (irbem.IrbemOptions): The IRBEM-LIB options of the calculation.
         indices_solar_wind (dict[str, ep.Variable] | None): Geomagnetic indices and solar wind
             parameters used to build the model inputs. Defaults to None, in which case they are
             loaded automatically.
-        search_params (mag_utils.LCDSSearchParams | None): The settings of the radial search.
+        search_params (irbem.LCDSSearchParams | None): The settings of the radial search.
             Defaults to None, which uses the settings of Kellerman's LCDS2 routine.
-        irbem_lib_path (str | Path): The file path to the compiled IRBEM library.
+        irbem_lib_path (str | Path | None): The file path to the compiled IRBEM library. Defaults to None,
+            which uses the library bundled with the irbem package.
         num_cores (int): The number of CPU cores used to parallelize over time steps.
 
     Returns:

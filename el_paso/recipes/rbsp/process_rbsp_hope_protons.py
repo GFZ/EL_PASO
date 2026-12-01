@@ -11,9 +11,9 @@ from pathlib import Path
 from typing import Literal
 
 from astropy import units as u
+from irbem import InternalFieldModel, IrbemOptions, LstarQuantity
 
 import el_paso as ep
-from el_paso.processing.magnetic_field_utils import InternalFieldModel, IrbemOptions, LstarQuantity
 from el_paso.recipes.rbsp import RBSPSatellite
 from el_paso.recipes.rbsp._emfisis_magnetometer import compute_observed_B_variables, download_emfisis_magnetometer
 from el_paso.recipes.solar_wind_indices.process_solar_wind_indices import process_solar_wind_indices

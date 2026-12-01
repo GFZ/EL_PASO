@@ -11,11 +11,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal, cast
 
+import irbem
 import numpy as np
 from astropy import units as u
+from irbem import Coords
 
 import el_paso as ep
-from el_paso.processing.magnetic_field_utils.irbem import Coords
 from el_paso.recipes.arase import (
     get_arase_orbit_level_2_variables,
     get_arase_orbit_level_3_variables,
@@ -350,10 +351,8 @@ def process_arase_mepe(
         )
         pos_geo_var = ep.Variable(data=geo_data, original_unit=ep.units.RE)
 
-        irbem_options = ep.processing.magnetic_field_utils.IrbemOptions(
-            lstar_quantity=ep.processing.magnetic_field_utils.LstarQuantity.LSTAR
-            if calculate_Lstar
-            else ep.processing.magnetic_field_utils.LstarQuantity.NONE,
+        irbem_options = irbem.IrbemOptions(
+            lstar_quantity=irbem.LstarQuantity.LSTAR if calculate_Lstar else irbem.LstarQuantity.NONE,
         )
 
         variables_to_compute: ep.processing.VariableRequest = [

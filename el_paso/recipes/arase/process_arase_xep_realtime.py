@@ -23,6 +23,8 @@ from el_paso.utils import timed_function
 if TYPE_CHECKING:
     from numpy.typing import NDArray
 
+import irbem
+
 import el_paso as ep
 from el_paso.recipes.solar_wind_indices.process_solar_wind_indices import process_solar_wind_indices
 
@@ -212,10 +214,8 @@ def process_arase_xep_real_time(
     if calculate_Lstar:
         variables_to_compute.append(("L_star", mag_field))
 
-    irbem_options = ep.processing.magnetic_field_utils.IrbemOptions(
-        lstar_quantity=ep.processing.magnetic_field_utils.LstarQuantity.LSTAR
-        if calculate_Lstar
-        else ep.processing.magnetic_field_utils.LstarQuantity.NONE,
+    irbem_options = irbem.IrbemOptions(
+        lstar_quantity=irbem.LstarQuantity.LSTAR if calculate_Lstar else irbem.LstarQuantity.NONE,
     )
 
     magnetic_field_variables = ep.processing.compute_magnetic_field_variables(
@@ -412,7 +412,7 @@ def _get_orb_variables(
         )
     ).T.astype(np.float64)
 
-    model_coord = ep.processing.magnetic_field_utils.Coords()
+    model_coord = irbem.Coords()
 
     xgeo_arr = model_coord.transform(list(datetimes), xsm_arr, ep.IRBEM_SYSAXIS_SM, ep.IRBEM_SYSAXIS_GEO)
     orb_variables["xGEO"] = ep.Variable(data=xgeo_arr, original_unit=ep.units.RE)

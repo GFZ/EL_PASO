@@ -10,6 +10,7 @@ import typing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import irbem
 import numpy as np
 from astropy import units as u
 from dotenv import load_dotenv
@@ -293,7 +294,7 @@ def process_ept_electron_fluxes(
             variables["lon"].get_data(u.degree),
         )
     ).T.astype(np.float64)
-    model_coord = ep.processing.magnetic_field_utils.Coords()
+    model_coord = irbem.Coords()
 
     epoch_datetime = [datetime.fromtimestamp(t, tz=timezone.utc) for t in binned_time_var.get_data()]
     xgeo_arr = model_coord.transform(epoch_datetime, xsph_arr, ep.IRBEM_SYSAXIS_SPH, ep.IRBEM_SYSAXIS_GEO)
@@ -320,10 +321,8 @@ def process_ept_electron_fluxes(
         pa_local_var=variables["PA_local"],
         particle_species="electron",
         variables_to_compute=variables_to_compute,
-        irbem_options=ep.processing.magnetic_field_utils.IrbemOptions(
-            lstar_quantity=ep.processing.magnetic_field_utils.LstarQuantity.LSTAR
-            if calculate_Lstar
-            else ep.processing.magnetic_field_utils.LstarQuantity.NONE,
+        irbem_options=irbem.IrbemOptions(
+            lstar_quantity=irbem.LstarQuantity.LSTAR if calculate_Lstar else irbem.LstarQuantity.NONE,
         ),
         num_cores=num_cores,
     )

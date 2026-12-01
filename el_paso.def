@@ -16,8 +16,6 @@ From: astral/uv:python3.12-bookworm-slim
     scripts /opt/el_paso
     pyproject.toml /opt/el_paso
     uv.lock /opt/el_paso
-    _irbem_build.py /opt/el_paso
-    hatch_build.py /opt/el_paso
     README.md /opt/el_paso
 
 %environment
@@ -39,9 +37,10 @@ From: astral/uv:python3.12-bookworm-slim
     export XDG_CONFIG_HOME
 
     cd /opt/el_paso/
-    # no -march=native; force rebuild in case a host .so was copied in /
-    export EL_PASO_IRBEM_MARCH_NATIVE=0
-    export EL_PASO_REBUILD_IRBEM=1
+    # irbem-elpaso compiles libirbem.so at install time: no -march=native so the
+    # image runs on any host CPU, and always rebuild instead of reusing a cached library
+    export IRBEM_MARCH_NATIVE=0
+    export IRBEM_REBUILD=1
     uv sync --locked
 
 %runscript
