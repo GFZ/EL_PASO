@@ -20,7 +20,9 @@ import tempfile
 from pathlib import Path
 
 IRBEM_REPO_URL = "https://github.com/radiation-belts/IRBEM.git"
-IRBEM_REPO_BRANCH = "GFZ"
+# Pinned to a tag rather than the GFZ branch: GFZ was later restructured into the
+# irbem-elpaso package, so this in-repo build must use the layout from before that.
+IRBEM_REPO_BRANCH = "el-paso-legacy-build"
 
 # Appended to IRBEM's FFLAGS/CFLAGS when EL_PASO_IRBEM_MARCH_NATIVE is on (default).
 # See radiation-belts/IRBEM#6 and radiation-belts/IRBEM#1.
