@@ -103,9 +103,9 @@ dev = [
     "ruff",
     "pre-commit",
     "reuseify",
-    # <7.18: coverage 7.18.0 deadlocks the Python 3.13 CI test job after netCDF I/O.
-    "coverage>=7.14.0,<7.18",
+    "coverage>=7.14.0",
     "pytest>=9.0.2",
+    "pytest-timeout>=2.3",
 ]
 docs = [
     "mkdocs",

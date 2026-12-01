@@ -68,6 +68,8 @@ jobs:
         python-version: ["3.12", "3.13", "3.14"]
         os: [ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    # A full standard run takes about 15 minutes; stop hung runs instead of waiting for the 6-hour default.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -113,7 +115,9 @@ jobs:
           # run-standard-tests runs the standard and minimal tests, run-network-tests runs only the network tests (real downloads).
           # Everything else (push to main, manual dispatch) runs the standard and minimal tests. Network tests never run on main.
           MARKER: ${{ (github.event.action == 'labeled' && github.event.label.name == 'run-network-tests' && 'network') || (github.event_name == 'pull_request' && !(github.event.action == 'labeled' && github.event.label.name == 'run-standard-tests') && 'minimal') || 'standard or minimal' }}
-        run: uv run coverage run --source el_paso -m pytest -rf tests -m "$MARKER" --indices_sw_param_data_path tests/system/data/indices_sw_params
+        # If a single test runs longer than 10 minutes, the thread method prints the stack of every thread (so a hang
+        # shows where it is stuck) and then ends the pytest run.
+        run: uv run coverage run --source el_paso -m pytest -rf tests -m "$MARKER" --indices_sw_param_data_path tests/system/data/indices_sw_params --timeout=600 --timeout-method=thread
 
       - name: Run Coveralls
         if: ${{ success() && matrix.python-version == '3.12' }}

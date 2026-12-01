@@ -8,7 +8,6 @@
 
 from __future__ import annotations
 
-import contextlib
 import importlib
 import inspect
 import logging
@@ -300,16 +299,6 @@ class DataSet:
     def __exit__(self, *exc_info: object) -> None:
         """Exit the runtime context, closing any open file handles."""
         self.close()
-
-    def __del__(self) -> None:
-        """Release open file handles when the dataset is garbage-collected.
-
-        Unlike `close()`, this does not materialize lazy variables: nothing can
-        access them anymore, so reading their data here would be wasted work.
-        """
-        # Never let an error escape __del__ (e.g. during interpreter shutdown).
-        with contextlib.suppress(Exception):
-            self._close_open_resources()
 
     def close(self) -> None:
         """Close file handles held open by lazily-loaded variables.
