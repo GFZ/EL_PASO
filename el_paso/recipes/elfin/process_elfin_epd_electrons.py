@@ -24,14 +24,14 @@ ELFINSatellites = Literal["ela", "elb"]
 
 
 def elfin_epd_electron_gfz_strategy(
-    base_data_path: str | Path, mag_field: ep.typing.MagneticFieldLiteral, satellite: ELFINSatellites
+    processed_data_path: str | Path, mag_field: ep.typing.MagneticFieldLiteral, satellite: ELFINSatellites
 ) -> ep.SavingStrategy:
     """Legacy GFZ .mat saving strategy for ELFIN EPD electrons."""
-    return ep.saving_strategies.GFZStrategy(Path(base_data_path), "ELFIN", satellite, "EPD", mag_field)
+    return ep.saving_strategies.GFZStrategy(Path(processed_data_path), "ELFIN", satellite, "EPD", mag_field)
 
 
 def elfin_epd_electron_netcdf_strategy(
-    base_data_path: str | Path,
+    processed_data_path: str | Path,
     mag_field: ep.typing.MagneticFieldLiteral,
     satellite: ELFINSatellites,
     *,
@@ -39,7 +39,7 @@ def elfin_epd_electron_netcdf_strategy(
 ) -> ep.SavingStrategy:
     """Daily NetCDF saving strategy for ELFIN EPD electrons."""
     return ep.saving_strategies.DailyLEORBStrategy(
-        base_data_path=Path(base_data_path),
+        base_data_path=Path(processed_data_path),
         mission="ELFIN",
         satellite=satellite,
         instrument="EPD",
