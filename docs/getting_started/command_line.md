@@ -350,13 +350,14 @@ must list the file, as CDAWeb and most mission archives do).
 ```bash
 el-paso inspect https://data.elfin.ucla.edu/ela/l2/epd/fast/electron/2022/ela_l2_epdef_20220101_v01.cdf
 el-paso inspect https://example.org/erg/file.cdf --auth-env ERG_USER:ERG_PASSWORD
-el-paso inspect ftp://ftp.example.org/pub/kp.txt.gz --download-dir ~/el_paso_raw
+el-paso inspect ftp://ftp.example.org/pub/kp.txt.gz
 ```
 
-The file is downloaded to `~/.elpaso/inspect/<host>/<path of the URL>`, next to el-paso's other
-downloaded data, unless `--download-dir` names another directory. A file already there is reused,
-not downloaded again. For servers that need a
-login, `--auth-env` takes the *names* of the environment variables holding the username and
+The file is downloaded to a cache in the system temp directory,
+`<temp dir>/el-paso-inspect-<user>/<host>/<path of the URL>`. A file already there is reused, not
+downloaded again, so inspecting the same URL again within a few days needs no download. The
+operating system cleans the cache up on its own (macOS removes files not accessed for about 3 days;
+Linux clears `/tmp` on reboot or after about 10 days). For servers that need a login, `--auth-env` takes the *names* of the environment variables holding the username and
 password (the client ID and secret for ESA), so the credentials never appear on the command line.
 A `.gz` file from FTP or ESA is decompressed. The ESA HAPI server serves time ranges rather than
 files, so use `ep.download` for it.

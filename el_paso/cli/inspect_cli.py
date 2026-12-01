@@ -285,12 +285,16 @@ def inspect_file(
     return {name: value for name, value in texts.items() if value}, variables
 
 
-def default_download_dir(url: str) -> Path:
-    """Where a URL's file is kept: ``~/.elpaso/inspect/<host>/<URL directory>``, so equal names never collide."""
+def download_cache_dir(url: str) -> Path:
+    """Where a URL's file is cached: ``<temp dir> el-paso-inspect-<user>/<host>/<URL directory>``."""
+    import getpass  # noqa: PLC0415
+    import tempfile  # noqa: PLC0415
+
     parsed = urllib.parse.urlparse(url)
-    # "." and ".." are dropped so the directory cannot end up outside ~/.elpaso/inspect
+    # "." and ".." are dropped so the directory cannot end up outside the cache directory
     parts = [part for part in PurePosixPath(parsed.path).parent.parts if part not in ("/", ".", "..")]
-    return Path.home() / ".elpaso" / "inspect" / (parsed.hostname or "unknown-host") / Path(*parts)
+    cache = Path(tempfile.gettempdir()) / f"el-paso-inspect-{getpass.getuser()}"
+    return cache / (parsed.hostname or "unknown-host") / Path(*parts)
 
 
 def _print(path: Path, attributes: dict[str | None, str], metadata: bool, variables: list[FileVariable]) -> None:  # noqa: FBT001
@@ -343,15 +347,6 @@ def inspect(
             "as USER_VARIABLE:PASSWORD_VARIABLE (e.g. ERG_USER:ERG_PASSWORD, or CLIENT_ID:CLIENT_SECRET for ESA).",
         ),
     ] = None,
-    download_dir: Annotated[
-        Path | None,
-        typer.Option(
-            "--download-dir",
-            file_okay=False,
-            help="URLs only: the directory to download the file into. Defaults to "
-            "~/.elpaso/inspect/<host>/<path of the URL>. A file already there is reused, not downloaded again.",
-        ),
-    ] = None,
     metadata: Annotated[bool, typer.Option("--metadata", help="Show the file's metadata.")] = False,  # noqa: FBT002
 ) -> None:
     """Show the variables of a data file with their units, shapes and metadata."""
@@ -361,8 +356,8 @@ def inspect(
         raise typer.BadParameter(msg, param_hint="'FILE_OR_URL'")
     try:
         if is_url(path):
-            target_dir = download_dir or default_download_dir(path)
-            local_path = download_file(path, target_dir, authentication_info=authentication_from_env(auth_env))
+            auth = authentication_from_env(auth_env)
+            local_path = download_file(path, download_cache_dir(path), authentication_info=auth)
         attributes, variables = inspect_file(local_path, sep, skiprows, header=not no_header)
     except ValueError as exc:
         raise typer.BadParameter(str(exc), param_hint="'FILE_OR_URL'") from exc

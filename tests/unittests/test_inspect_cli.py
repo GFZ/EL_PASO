@@ -7,7 +7,9 @@
 
 from __future__ import annotations
 
+import getpass
 import json
+import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
@@ -16,7 +18,7 @@ import numpy as np
 import pytest
 import typer.testing
 from el_paso.cli.app import app
-from el_paso.cli.inspect_cli import FileVariable, default_download_dir, inspect_file
+from el_paso.cli.inspect_cli import FileVariable, download_cache_dir, inspect_file
 from typer.testing import CliRunner, Result
 
 if TYPE_CHECKING:
@@ -216,9 +218,7 @@ def test_cli_rejects_unreadable_files(tmp_path: Path, file_name: str, message: s
 
 
 @pytest.mark.minimal
-def test_cli_downloads_a_url_into_elpaso_or_the_given_directory(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_cli_downloads_a_url_into_the_temp_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import el_paso.cli.inspect_cli as inspect_cli  # noqa: PLC0415
 
     source = _write_cdf(tmp_path / "source.cdf")
@@ -232,10 +232,11 @@ def test_cli_downloads_a_url_into_elpaso_or_the_given_directory(
         return target
 
     monkeypatch.setattr(inspect_cli, "download_file", fake_download_file)
-    monkeypatch.setenv("HOME", str(tmp_path / "home"))
-    root = tmp_path / "home" / ".elpaso" / "inspect"
-    assert default_download_dir("ftp://ftp.example.org/f.txt") == root / "ftp.example.org"
-    assert default_download_dir("https://h.org/a/../../../etc/f.cdf") == root / "h.org/a/etc"
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "tmp"))
+    monkeypatch.setattr(getpass, "getuser", lambda: "alice")
+    root = tmp_path / "tmp" / "el-paso-inspect-alice"
+    assert download_cache_dir("ftp://ftp.example.org/f.txt") == root / "ftp.example.org"
+    assert download_cache_dir("https://h.org/a/../../../etc/f.cdf") == root / "h.org/a/etc"
 
     monkeypatch.setenv("TEST_USER", "alice")
     monkeypatch.setenv("TEST_PASS", "secret")
@@ -248,11 +249,6 @@ def test_cli_downloads_a_url_into_elpaso_or_the_given_directory(
     assert calls[-1][2] == ("alice", "secret")
     assert calls[-1][1] == root / "example.org" / "data" / "remote.cdf"
     assert calls[-1][1].is_file(), "the download is kept for next time"
-
-    keep_dir = tmp_path / "keep"
-    result = _invoke(["inspect", url, "--download-dir", str(keep_dir)])
-    assert result.exit_code == 0, result.output
-    assert (keep_dir / "remote.cdf").is_file()
 
     result = _invoke(["inspect", url, "--auth-env", "TEST_USER:TEST_NOT_SET"], env={"COLUMNS": "250"})
     assert result.exit_code != 0
