@@ -1,5 +1,4 @@
 # SPDX-FileCopyrightText: 2026 GFZ Helmholtz Centre for Geosciences
-# SPDX-FileContributor: Parvathy
 # SPDX-FileContributor: Parvathy Santhini
 # SPDX-FileContributor: Sahil Jhawar
 #
@@ -103,12 +102,10 @@ def extract_data_from_lanl_gps_ascii(file_path, extraction_infos):  # noqa: ANN0
                 else data_block[:, start_column : start_column + dimension]
             )
         else:
-            # fixed grid, identical every row -- just take the first row
-            data[name] = (
-                data_block[0, start_column]
-                if dimension == 1
-                else data_block[0, start_column : start_column + dimension]
-            )
+            block = data_block[:, start_column : start_column + dimension]
+            valid = np.all(block > 0, axis=1)
+            row = block[np.argmax(valid)] if valid.any() else np.full(dimension, np.nan)
+            data[name] = row[0] if dimension == 1 else row
 
     return data
 
@@ -248,7 +245,6 @@ def process_gps_data(
         extraction_infos=extraction_infos,
         custom_extractors={".ascii": extract_data_from_lanl_gps_ascii},
     )
-
     variables["FEDO"].set_data(
         variables["FEDO"].get_data() * (4 * np.pi),  # ty: ignore[unsupported-operator]
         unit=(u.cm**2 * u.s * u.MeV) ** (-1),
@@ -300,9 +296,6 @@ def process_gps_data(
         ep.IRBEM_SYSAXIS_GEO,
     )
     variables["xGEO"] = ep.Variable(data=xgeo_arr, original_unit=ep.units.RE)
-
-    del variables["lon"]
-    del variables["lat"]
 
     variables_to_compute: ep.processing.VariableRequest = [
         ("B_Calc", mag_field),
@@ -360,6 +353,8 @@ def process_gps_data(
         "PSD": psd_var,
         "InvMu": magnetic_field_variables[f"InvMu_{mag_field}"],
         "InvK": magnetic_field_variables[f"InvK_{mag_field}"],
+        "Position_geo_lat": variables["lat"],
+        "Position_geo_lon": variables["lon"],
     }
 
     if calculate_Lstar:
