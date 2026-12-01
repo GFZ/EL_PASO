@@ -156,8 +156,8 @@ def _read_h5(path: Path) -> tuple[dict[str, Any], list[FileVariable]]:
         return dict(file.attrs), variables
 
 
-def _read_lanl(path: Path, header: dict[str, Any]) -> list[FileVariable]:
-    """Variables of a LANL-style ASCII file, from its ``#`` JSON header (``START_COLUMN``, ``DIMENSION``)."""
+def _read_json_headed_ascii(path: Path, header: dict[str, Any]) -> list[FileVariable]:
+    """Variables of a JSON-headed ASCII file, from its ``#`` JSON header (``START_COLUMN``, ``DIMENSION``)."""
     with path.open(encoding="utf-8", errors="replace") as file:
         rows = [line.split() for line in file if line.strip() and not line.startswith("#")]
     first = rows[0] if rows else []
@@ -230,14 +230,14 @@ def _read_ascii(
 
     attributes: dict[str | None, Any] = {}
     text = "\n".join(lines).strip()
-    if commented and text.startswith("{"):  # a LANL-style JSON header, ended by "} end JSON"
+    if commented and text.startswith("{"):  # a JSON-headed ASCII file, its header ended by "} end JSON"
         try:
             json_header, _ = json.JSONDecoder().raw_decode(text)
         except ValueError:
             json_header = None
         if isinstance(json_header, dict):
             attributes = {key: value for key, value in json_header.items() if not isinstance(value, dict)}
-            variables = _read_lanl(path, json_header)
+            variables = _read_json_headed_ascii(path, json_header)
             if variables:
                 return attributes, variables
     if not attributes and (shown := [line.strip() for line in lines if line.strip()]):

@@ -332,12 +332,12 @@ el-paso inspect omni.txt --sep '\s+' --skiprows 3 --no-header
 
 With `--metadata`, a *File metadata* panel above the table lists every file-level attribute under its name in the
 file: the global attributes of a CDF or netCDF file, the root attributes of an HDF5 file, or the
-string values of the JSON comment header of a LANL ASCII file. Any other ASCII
+string values of the header of a JSON-headed ASCII file. Any other ASCII
 header (`#` comment lines, or the lines skipped with `--skiprows`) is shown as text.
 If pandas cannot read an ASCII file as a table, the error suggests using the `--sep` and `--skiprows` to try.
 
-LANL ASCII files (GPS CXD, LANL GeoGrid) document their whitespace-separated columns in that JSON
-header (`START_COLUMN`, `DIMENSION`, `UNITS`, `FILL_VALUE`, `DEPEND_1`), so their variables are
+JSON-headed ASCII files (the format spacepy's `readJSONheadedASCII` reads, used for example by LANL
+GPS CXD and LANL GeoGrid) document their whitespace-separated columns in a `#` JSON comment header (`START_COLUMN`, `DIMENSION`, `UNITS`, `FILL_VALUE`, `DEPEND_1`), so their variables are
 listed from the header, under the names the recipes' custom extractors use.
 
 ### Inspecting a remote file

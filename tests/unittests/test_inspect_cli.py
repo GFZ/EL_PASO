@@ -293,8 +293,8 @@ def test_ascii_headers_become_attributes(tmp_path: Path) -> None:
 
 
 @pytest.mark.minimal
-def test_inspect_ascii_with_json_header_uses_the_header_columns(tmp_path: Path) -> None:
-    """LANL-style files: a ``#`` JSON header documents whitespace columns that pandas cannot parse."""
+def test_inspect_json_headed_ascii_uses_the_header_columns(tmp_path: Path) -> None:
+    """JSON-headed ASCII files: a ``#`` JSON header documents whitespace columns that pandas cannot parse."""
     header = {
         "Description": "MPA fluxes.",
         "DateTime": {"DESCRIPTION": "ISO time.", "UNITS": "UTC", "START_COLUMN": 0},
@@ -303,7 +303,7 @@ def test_inspect_ascii_with_json_header_uses_the_header_columns(tmp_path: Path) 
         "ENERGY": {"DESCRIPTION": "Energy grid.", "UNITS": "eV", "VALUES": [1.0, 2.0, 3.0]},
     }
     rows = [f"2017-09-08T00:0{i}:00Z {i / 60:.4f} 1.0 2.0 3.0" for i in range(4)]
-    path = tmp_path / "lanl.txt"
+    path = tmp_path / "json_headed.txt"
     header_lines = json.dumps(header, indent=1).splitlines()
     header_lines[-1] = "} end JSON"
     path.write_text("".join(f"#{line}\n" for line in header_lines) + "\n" + "\n".join(rows) + "\n")
