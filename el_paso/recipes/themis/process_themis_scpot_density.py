@@ -8,6 +8,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
+import irbem
+
 import el_paso as ep
 from el_paso.pyspedas_utils import set_pyspedas_data_dir
 from el_paso.recipes.solar_wind_indices.process_solar_wind_indices import process_solar_wind_indices
@@ -142,7 +144,7 @@ def process_themis_scpot_density(
         time_var=binned_time_variable,
         xgeo_var=pos_geo_var,
         variables_to_compute=variables_to_compute,
-        irbem_options=ep.processing.magnetic_field_utils.IrbemOptions(),
+        irbem_options=irbem.IrbemOptions(),
         num_cores=num_cores,
     )
 

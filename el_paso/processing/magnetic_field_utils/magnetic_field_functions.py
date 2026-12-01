@@ -13,11 +13,7 @@ from typing import Literal, NamedTuple, TypeVar
 
 import numpy as np
 from astropy import units as u
-from numpy.typing import NDArray
-from richpool import MultiPool
-
-import el_paso as ep
-from el_paso.processing.magnetic_field_utils.irbem import (
+from irbem import (
     FORTRAN_BAD_VALUE,
     Coords,
     DriftLossConeStatus,
@@ -26,6 +22,10 @@ from el_paso.processing.magnetic_field_utils.irbem import (
     LstarQuantity,
     MagFields,
 )
+from numpy.typing import NDArray
+from richpool import MultiPool
+
+import el_paso as ep
 from el_paso.processing.magnetic_field_utils.mag_field_enum import MagneticField
 from el_paso.typing import MagFieldVarTypes, MagInputKeys
 from el_paso.utils import timed_function

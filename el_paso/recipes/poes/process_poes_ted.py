@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
 
+import irbem
 import numpy as np
 from astropy import units as u
 
@@ -198,7 +199,7 @@ def process_poes_ted_electron(
     xGDZ_arr = np.stack(
         (variables["alt"].get_data(), variables["lat"].get_data(), variables["lon"].get_data())
     ).T.astype(np.float64)
-    model_coord = ep.processing.magnetic_field_utils.Coords()
+    model_coord = irbem.Coords()
 
     # convert time_array to datetimes for transform function
     time_var_datetime = [
@@ -232,7 +233,7 @@ def process_poes_ted_electron(
         pa_local_var=variables["PA_local"],
         particle_species="electron",
         variables_to_compute=variables_to_compute,
-        irbem_options=ep.processing.magnetic_field_utils.IrbemOptions(),
+        irbem_options=irbem.IrbemOptions(),
         num_cores=num_cores,
     )
 

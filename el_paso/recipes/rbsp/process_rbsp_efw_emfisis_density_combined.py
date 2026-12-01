@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
 
+import irbem
 import numpy as np
 from astropy import units as u
 
@@ -158,7 +159,7 @@ def process_rbsp_efw_emfisis_density_combined(
 
     datetimes = [datetime.fromtimestamp(t, tz=timezone.utc) for t in binned_time_variable.get_data(ep.units.posixtime)]
 
-    xgeo_data = ep.processing.magnetic_field_utils.Coords().transform(
+    xgeo_data = irbem.Coords().transform(
         datetimes,
         efw_variables["xGSE"].get_data(ep.units.RE).astype(np.float64),
         ep.IRBEM_SYSAXIS_GSE,
@@ -168,7 +169,7 @@ def process_rbsp_efw_emfisis_density_combined(
     efw_variables["xGEO"] = ep.Variable(data=xgeo_data, original_unit=ep.units.RE)
 
     # Calculate magnetic field variables
-    irbem_options = ep.processing.magnetic_field_utils.IrbemOptions()
+    irbem_options = irbem.IrbemOptions()
 
     variables_to_compute: ep.processing.VariableRequest = [
         ("MLT", mag_field),

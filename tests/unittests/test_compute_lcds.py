@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 from astropy import units as u
 from el_paso.processing import compute_LCDS
-from el_paso.processing.magnetic_field_utils import IrbemOptions
+from irbem import IrbemOptions
 
 # ---------------------------------------------------------------------------
 # Reference LCDS L* from MATLAB (LCDS2 ver4), model T89, 2013-03-17, 2-hourly.

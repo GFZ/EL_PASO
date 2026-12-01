@@ -12,12 +12,13 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
+import irbem
 import numpy as np
 from astropy import units as u
+from irbem import IrbemOptions
 from numpy.typing import NDArray
 
 import el_paso as ep
-from el_paso.processing.magnetic_field_utils import IrbemOptions
 from el_paso.recipes.rbsp import RBSPSatellite
 from el_paso.recipes.rbsp._emfisis_magnetometer import compute_observed_B_variables, download_emfisis_magnetometer
 from el_paso.recipes.solar_wind_indices.process_solar_wind_indices import process_solar_wind_indices
@@ -222,9 +223,7 @@ def process_rbsp_mageis_electrons(
         vars_to_compute.append(("L_star", mag_field))
 
     irbem_options = IrbemOptions(
-        lstar_quantity=ep.processing.magnetic_field_utils.LstarQuantity.LSTAR
-        if calculate_Lstar
-        else ep.processing.magnetic_field_utils.LstarQuantity.NONE,
+        lstar_quantity=irbem.LstarQuantity.LSTAR if calculate_Lstar else irbem.LstarQuantity.NONE,
     )
 
     magnetic_field_variables = ep.processing.compute_magnetic_field_variables(

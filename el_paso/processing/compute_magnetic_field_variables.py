@@ -26,6 +26,8 @@ from el_paso.typing import MagFieldVarTypes, MagneticFieldLiteral
 from el_paso.utils import make_dict_hashable, timed_function
 
 if TYPE_CHECKING:
+    import irbem
+
     from el_paso.typing import VariablesDict
 
 logger = logging.getLogger(__name__)
@@ -54,7 +56,7 @@ def compute_magnetic_field_variables(
     time_var: Variable,
     xgeo_var: Variable,
     variables_to_compute: VariableRequest,
-    irbem_options: mag_utils.IrbemOptions,
+    irbem_options: irbem.IrbemOptions,
     num_cores: int,
     indices_solar_wind: VariablesDict | None = None,
     pa_local_var: Variable | None = None,
@@ -86,7 +88,7 @@ def compute_magnetic_field_variables(
         variables_to_compute (Sequence[tuple[MagFieldVarTypes, str | mag_utils.MagneticField]]):
             A sequence of tuples, where each tuple specifies a variable to compute. The first element is the
             variable type (e.g., "Lstar"), and the second is the magnetic field model to use (e.g., "IGRF").
-        irbem_options (mag_utils.IrbemOptions): The IRBEM-LIB options for the IRBEM
+        irbem_options (irbem.IrbemOptions): The IRBEM-LIB options for the IRBEM
             library calls, controlling aspects like model selection, bounce tracing, etc.
         num_cores (int): The number of CPU cores to use for parallel processing
             within IRBEM calls.
@@ -189,7 +191,7 @@ def _compute_core(
     time_var: Variable,
     xgeo_var: Variable,
     variables_to_compute: VariableRequest,
-    irbem_options: mag_utils.IrbemOptions,
+    irbem_options: irbem.IrbemOptions,
     num_cores: int,
     indices_solar_wind: VariablesDict | None = None,
     pa_local_var: Variable | None = None,

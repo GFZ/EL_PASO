@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
 
+import irbem
 import numpy as np
 from astropy import units as u
 
@@ -242,7 +243,7 @@ def process_lanl_geogrid_sopa_esp_electrons(
 
     datetimes = [datetime.fromtimestamp(t, tz=timezone.utc) for t in binned_time_var.get_data(ep.units.posixtime)]
 
-    xgeo_arr = ep.processing.magnetic_field_utils.Coords().transform(
+    xgeo_arr = irbem.Coords().transform(
         datetimes,
         geo_spherical,
         ep.IRBEM_SYSAXIS_SPH,
@@ -267,10 +268,8 @@ def process_lanl_geogrid_sopa_esp_electrons(
     if calculate_Lstar:
         variables_to_compute.append(("L_star", mag_field))
 
-    irbem_options = ep.processing.magnetic_field_utils.IrbemOptions(
-        lstar_quantity=ep.processing.magnetic_field_utils.LstarQuantity.LSTAR
-        if calculate_Lstar
-        else ep.processing.magnetic_field_utils.LstarQuantity.NONE,
+    irbem_options = irbem.IrbemOptions(
+        lstar_quantity=irbem.LstarQuantity.LSTAR if calculate_Lstar else irbem.LstarQuantity.NONE,
     )
 
     magnetic_field_variables = ep.processing.compute_magnetic_field_variables(

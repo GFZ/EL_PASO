@@ -7,6 +7,7 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import irbem
 from astropy import units as u
 
 import el_paso as ep
@@ -97,7 +98,7 @@ ep.processing.fold_pitch_angles_and_flux(
 )
 
 
-irbem_options = ep.processing.magnetic_field_utils.IrbemOptions()
+irbem_options = irbem.IrbemOptions()
 mag_field = "T89"  # other options include: "TS04", "T96", "OP77", ...
 
 variables_to_compute: ep.processing.VariableRequest = [

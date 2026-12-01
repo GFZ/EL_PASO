@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
+import irbem
 from astropy import units as u
 
 import el_paso as ep
@@ -201,12 +202,9 @@ def process_rbsp_hope_electrons(
     del variables["Epoch"]
 
     # Calculate magnetic field variables
-    if calculate_Lstar:
-        irbem_option_lstar = ep.processing.magnetic_field_utils.LstarQuantity.LSTAR
-    else:
-        irbem_option_lstar = ep.processing.magnetic_field_utils.LstarQuantity.NONE
+    irbem_option_lstar = irbem.LstarQuantity.LSTAR if calculate_Lstar else irbem.LstarQuantity.NONE
 
-    irbem_options = ep.processing.magnetic_field_utils.IrbemOptions(lstar_quantity=irbem_option_lstar)
+    irbem_options = irbem.IrbemOptions(lstar_quantity=irbem_option_lstar)
 
     vars_to_compute: ep.typing.VariableRequest = [
         ("B_Calc", mag_field),

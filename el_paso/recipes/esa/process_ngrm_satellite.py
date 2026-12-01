@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
+import irbem
 import numpy as np
 from astropy import units as u
 from astropy.coordinates import GCRS, ITRS, CartesianRepresentation
@@ -298,10 +299,8 @@ def process_ngrm_electron_fluxes(
         pa_local_var=variables["PA_local_FEDU"],
         particle_species="electron",
         variables_to_compute=variables_to_compute,
-        irbem_options=ep.processing.magnetic_field_utils.IrbemOptions(
-            lstar_quantity=ep.processing.magnetic_field_utils.LstarQuantity.LSTAR
-            if calculate_Lstar
-            else ep.processing.magnetic_field_utils.LstarQuantity.NONE,
+        irbem_options=irbem.IrbemOptions(
+            lstar_quantity=irbem.LstarQuantity.LSTAR if calculate_Lstar else irbem.LstarQuantity.NONE,
         ),
         num_cores=num_cores,
     )

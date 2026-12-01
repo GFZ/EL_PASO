@@ -31,7 +31,7 @@ from el_paso.processing.magnetic_field_utils import (
     construct_maginput,
     get_drift_loss_cone,
 )
-from el_paso.processing.magnetic_field_utils.irbem import MagFields
+from irbem import MagFields
 from matplotlib import pyplot as plt
 
 if TYPE_CHECKING:

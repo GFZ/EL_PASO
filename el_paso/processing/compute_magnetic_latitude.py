@@ -11,9 +11,9 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 from astropy import units as u
+from irbem import Coords
 
 import el_paso as ep
-from el_paso.processing.magnetic_field_utils.irbem import Coords
 from el_paso.utils import timed_function
 
 if TYPE_CHECKING:

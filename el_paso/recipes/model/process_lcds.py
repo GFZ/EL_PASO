@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
+import irbem
 import numpy as np
 from astropy import units as u
 
@@ -105,15 +106,13 @@ def process_lcds(
     time_var = ep.Variable(data=np.asarray(timestamps), original_unit=ep.units.posixtime)
     alpha_eq_var = ep.Variable(data=np.tile(list(alpha_eq), (len(timestamps), 1)), original_unit=u.deg)
 
-    search_params = ep.processing.magnetic_field_utils.LCDSSearchParams(
-        max_r=max_search_radius, start_r=max_search_radius
-    )
+    search_params = irbem.LCDSSearchParams(max_r=max_search_radius, start_r=max_search_radius)
 
     lcds_var, inv_K_var = ep.processing.compute_LCDS(
         time_var,
         alpha_eq_var,
         mag_field,
-        ep.processing.magnetic_field_utils.IrbemOptions(drift_shell_resolution=0, field_line_resolution=0),
+        irbem.IrbemOptions(drift_shell_resolution=0, field_line_resolution=0),
         num_cores=num_cores,
         search_params=search_params,
     )

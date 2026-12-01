@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
+import irbem
 import numpy as np
 import pandas as pd
 from astropy import units as u
@@ -317,7 +318,7 @@ def _get_orbit_vars(
         time_var=target_time_var,
         xgeo_var=variables["xGEO"],
         variables_to_compute=variables_to_compute,
-        irbem_options=ep.processing.magnetic_field_utils.IrbemOptions(),
+        irbem_options=irbem.IrbemOptions(),
         num_cores=num_cores,
     )
 
