@@ -112,7 +112,8 @@ def process_lcds(
         time_var,
         alpha_eq_var,
         mag_field,
-        irbem.IrbemOptions(drift_shell_resolution=0, field_line_resolution=0),
+        # Whether a storm-time drift shell counts as closed depends on the tolerance; 1e-3 is too coarse.
+        irbem.IrbemOptions(lstar_tolerance=1e-4),
         num_cores=num_cores,
         search_params=search_params,
     )

@@ -456,10 +456,9 @@ def get_drift_loss_cone(
     - the same one `B_fofl`, and with it `Alpha_LC`, uses. `Alpha_DLC` is therefore never smaller than
     `Alpha_LC`, and equals it where the local field line is already the weakest on its drift shell.
 
-    This costs about a dozen drift shell traces per time step, roughly a second each, which is spread
-    over `irbem_input.num_cores` processes. `irbem_input.irbem_options.drift_shell_resolution` sets how
-    finely the drift orbit samples longitude, and so how well the South Atlantic Anomaly is resolved:
-    0 gives 14.4 degree steps, which can step over its bottom, so 1 to 3 is recommended.
+    The trial pitch angles of a time step share their field lines, and the time steps are spread over
+    `irbem_input.num_cores` processes. `irbem_input.irbem_options.lstar_tolerance` sets the accuracy of
+    the drift shells and of their lowest altitude: longitudes are added until both have converged.
 
     Args:
         xgeo_var (ep.Variable): The variable containing satellite position data in GEO coordinates.
@@ -743,20 +742,9 @@ def _make_lstar_shell_splitting_parallel(
     maginput = context.maginput_at(it)
     pitch_angles = context.pitch_angles_at(it)
 
-    Lm = np.empty_like(pitch_angles)
-    Lstar = np.empty_like(pitch_angles)
-    xj = np.empty_like(pitch_angles)
+    output = context.model.make_lstar_shell_splitting(context.datetimes[it], x_dict_single, maginput, pitch_angles)
 
-    for i, pa in enumerate(pitch_angles):
-        Lstar_output_single = context.model.make_lstar_shell_splitting(
-            context.datetimes[it], x_dict_single, maginput, pa
-        )
-
-        Lm[i] = np.squeeze(Lstar_output_single.lm)
-        Lstar[i] = np.squeeze(Lstar_output_single.lstar)
-        xj[i] = np.squeeze(Lstar_output_single.xj)
-
-    return (Lm.astype(np.float64), Lstar.astype(np.float64), xj.astype(np.float64))
+    return output.lm[:, 0], output.lstar[:, 0], output.xj[:, 0]
 
 
 @timed_function()

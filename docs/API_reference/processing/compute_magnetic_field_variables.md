@@ -59,11 +59,10 @@ Two loss cones are available, each both as a local pitch angle at the satellite 
   period. Above it they are stably trapped. *Alpha_DLC* is never smaller than *Alpha_LC*, and 90 degrees is a genuine result:
   over most of the globe at low Earth orbit, every pitch angle seen locally is inside the drift loss cone.
 
-The drift loss cone is traced by bisection over full drift shells, which costs about a dozen drift shell traces, roughly one
-second, per time step, so it is by far the most expensive quantity here. *Alpha_DLC* and *Alpha_DLC_Eq* come out of the same
-calculation, so requesting both costs no more than requesting one. The IRBEM option *drift_shell_resolution* sets how finely
-the drift orbit samples longitude, and with it how well the South Atlantic Anomaly is resolved; use 1 to 3. The stopping
-altitude and bisection tolerance can be set by calling
+The drift loss cone is found by bisection over full drift shells. The trial shells of a time step share their field lines.
+*Alpha_DLC* and *Alpha_DLC_Eq* come out of the same calculation, so requesting both costs no more than requesting one. The
+IRBEM option *lstar_tolerance* sets the accuracy of the drift shells and of their lowest altitude, and with it how well the
+South Atlantic Anomaly is resolved. The stopping altitude and bisection tolerance can be set by calling
 `el_paso.processing.magnetic_field_utils.get_drift_loss_cone` directly.
 
 ::: el_paso.processing.compute_magnetic_field_variables
