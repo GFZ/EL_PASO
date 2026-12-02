@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 GFZ Helmholtz Centre for Geosciences
 # SPDX-FileContributor: Bernhard Haas
+# SPDX-FileContributor: Sahil Jhawar
 #
 # SPDX-License-Identifier: Apache-2.0
 
@@ -654,7 +655,12 @@ def _get_and_prepare_magnetometer_variables(
     b_total_obs = np.linalg.norm(b_epn_var.get_data(u.nT).astype(np.float64), axis=1)
     b_total_obs[magn_vars.pop("quality").get_data() != 0] = np.nan
 
-    magn_vars["B_total_obs"] = ep.Variable(u.nT, b_total_obs, source_files=b_epn_var.metadata.source_files)
+    magn_vars["B_total_obs"] = ep.Variable(
+        u.nT,
+        b_total_obs,
+        source_files=b_epn_var.metadata.source_files,
+        source_file_info=b_epn_var.metadata.source_file_info,
+    )
     magn_vars["B_total_obs"].metadata.add_processing_note(
         "Magnitude of the magn b_epn variable; samples with a non-zero quality flag set to NaN."
     )

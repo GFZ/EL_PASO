@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 GFZ Helmholtz Centre for Geosciences
 # SPDX-FileContributor: Bernhard Haas
+# SPDX-FileContributor: Sahil Jhawar
 #
 # SPDX-License-Identifier: Apache-2.0
 
@@ -91,7 +92,12 @@ def interpolate_in_time(
             raise ValueError(msg)
 
         target_timestamps = np.arange(start_time.timestamp(), end_time.timestamp(), target_cadence.total_seconds())
-        new_time_var = ep.Variable(data=target_timestamps, original_unit=ep.units.posixtime)
+        new_time_var = ep.Variable(
+            data=target_timestamps,
+            original_unit=ep.units.posixtime,
+            source_files=list(time_variable.metadata.source_files),
+            source_file_info=time_variable.metadata.source_file_info,
+        )
         new_time_var.metadata.add_processing_note("Created while time interpolating.")
 
     original_cadence = float(np.nanmedian(np.diff(time_variable.get_data(ep.units.posixtime))))
