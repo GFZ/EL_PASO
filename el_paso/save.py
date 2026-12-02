@@ -1,5 +1,7 @@
 # SPDX-FileCopyrightText: 2025 GFZ Helmholtz Centre for Geosciences
+# SPDX-FileCopyrightText: 2026 GFZ Helmholtz Centre for Geosciences
 # SPDX-FileContributor: Bernhard Haas
+# SPDX-FileContributor: Sahil Jhawar
 #
 # SPDX-License-Identifier: Apache-2.0
 
@@ -13,10 +15,13 @@ import numpy as np
 
 import el_paso as ep
 from el_paso.one_of import alternatives_of, describe, resolve_name
+from el_paso.processed_data import ensure_author_file_loaded
+from el_paso.source_metadata import collapse_attributes, el_paso_provenance
 from el_paso.typing import InternalName, Variable
 from el_paso.utils import enforce_utc_timezone, timed_function
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from datetime import datetime
 
     from el_paso.saving_strategy import SavingStrategy
@@ -69,6 +74,8 @@ def save(
     """
     # after this step, we know that all required dependencies are present for the
     # full set of variables
+    ensure_author_file_loaded()
+
     if not ignore_validation:
         _validate_variables_dict(variables_dict)
         saving_strategy.data_standard.validate(variables_dict)
@@ -100,7 +107,7 @@ def save(
             else:
                 data_dict = _get_data_dict_to_save(target_variables)
 
-                if len(data_dict.keys()) == 1:
+                if data_dict.keys() <= {"metadata", "global_metadata"}:
                     logger.info("No data to save! Skipping...")
                     continue
 
@@ -239,8 +246,44 @@ def _get_data_dict_to_save(
 
     # Add metadata to the dictionary
     data_dict["metadata"] = _sanitize_metadata_dict(metadata_dict)
+    data_dict["global_metadata"] = _get_global_metadata(target_variables, data_dict)
 
     return data_dict
+
+
+def _get_global_metadata(target_variables: VariablesDict, data_dict: SavedDataDict) -> dict[str, Any]:
+    """Builds the file-level metadata of one output file from the variables it holds.
+
+    Args:
+        target_variables (VariablesDict): The variables prepared for this output file, already
+            restricted to its time interval.
+        data_dict (SavedDataDict): The data that is saved; only variables in it count.
+
+    Returns:
+        dict[str, Any]: The source files, the requested global attributes of the source files
+            (equal values stored once), the optional processed data information and the EL-PASO provenance.
+    """
+    source_files: list[str] = []
+    attributes: dict[str, Mapping[str, Any]] = {}
+
+    for save_name, variable in target_variables.items():
+        if save_name not in data_dict:
+            continue
+
+        source_files += variable.metadata.source_files
+        for file_name, info in variable.metadata.source_file_info.items():
+            if info.attributes:
+                attributes[file_name] = info.attributes
+
+    # not "source_files": CDF shares one namespace for global and variable attributes
+    global_metadata: dict[str, Any] = {"source_file_names": sorted(dict.fromkeys(source_files))}
+    if attributes:
+        global_metadata["source_attributes"] = collapse_attributes(dict(sorted(attributes.items())))
+    if processed_data := ep.get_processed_data():
+        global_metadata["processed_data"] = processed_data
+    global_metadata["el_paso"] = el_paso_provenance()
+
+    return global_metadata
 
 
 def _sanitize_metadata_dict(metadata_dict: dict[Any, Any]) -> dict[Any, Any]:
