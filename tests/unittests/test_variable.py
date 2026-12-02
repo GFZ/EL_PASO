@@ -1,5 +1,7 @@
 # SPDX-FileCopyrightText: 2025 GFZ Helmholtz Centre for Geosciences
+# SPDX-FileCopyrightText: 2026 GFZ Helmholtz Centre for Geosciences
 # SPDX-FileContributor: Bernhard Haas
+# SPDX-FileContributor: Sahil Jhawar
 #
 # SPDX-License-Identifier: Apache-2.0
 
@@ -58,3 +60,50 @@ def test_merge_raises_on_trailing_dimension_mismatch():
 
     with pytest.raises(ValueError, match="Can only merge variables"):
         self_var.merge(self_time, other_var, other_time)
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
+def test_truncate_keeps_only_overlapping_source_files():
+    from el_paso.variable import SourceFileInfo
+
+    info = {
+        "day1.cdf": SourceFileInfo(start=0.0, end=99.0, attributes={"Data_version": "v1"}),
+        "day2.cdf": SourceFileInfo(start=100.0, end=199.0, attributes={"Data_version": "v2"}),
+    }
+    time_var = Variable(data=np.array([10.0, 50.0, 110.0, 150.0]), original_unit=ep.units.posixtime)
+    var = Variable(
+        data=np.arange(4.0),
+        original_unit=u.keV,
+        source_files=["day1.cdf", "day2.cdf", "tle.txt"],
+        source_file_info=info,
+    )
+
+    var.truncate(time_var, 100.0, 200.0)
+
+    np.testing.assert_array_equal(var.get_data(), [2.0, 3.0])
+    # files without a known interval (tle.txt) are kept
+    assert var.metadata.source_files == ["day2.cdf", "tle.txt"]
+    assert var.metadata.source_file_info == {"day2.cdf": info["day2.cdf"]}
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
+def test_merge_unions_source_file_info():
+    from el_paso.variable import SourceFileInfo
+
+    info_a = {"a.cdf": SourceFileInfo(start=0.0, end=9.0)}
+    info_b = {"b.cdf": SourceFileInfo(start=10.0, end=19.0)}
+    self_var = Variable(data=np.array([1.0]), original_unit=u.keV, source_files=["a.cdf"], source_file_info=info_a)
+    self_time = Variable(
+        data=np.array([0.0]), original_unit=ep.units.posixtime, source_files=["a.cdf"], source_file_info=info_a
+    )
+    other_var = Variable(data=np.array([2.0]), original_unit=u.keV, source_files=["b.cdf"], source_file_info=info_b)
+    other_time = Variable(
+        data=np.array([10.0]), original_unit=ep.units.posixtime, source_files=["b.cdf"], source_file_info=info_b
+    )
+
+    merged_time = self_var.merge(self_time, other_var, other_time)
+
+    assert self_var.metadata.source_file_info == {**info_a, **info_b}
+    assert merged_time.metadata.source_file_info == {**info_a, **info_b}
