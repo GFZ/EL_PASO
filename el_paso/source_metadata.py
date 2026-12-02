@@ -48,9 +48,19 @@ def normalize_attribute_value(value: Any) -> Any:  # noqa: ANN401
     return value
 
 
-def _read_all_global_attributes(path: Path) -> dict[str, Any] | None:
-    """All global attributes of a CDF, netCDF or HDF5 file, or None for other formats."""
-    match path.suffix:
+def read_all_global_attributes(path: Path | str) -> dict[str, Any] | None:
+    """Reads every global attribute of a CDF, netCDF or HDF5 file, as stored in the file.
+
+    This is what `el-paso inspect` shows, and what `read_global_attributes` picks from.
+
+    Args:
+        path (Path | str): The file.
+
+    Returns:
+        dict[str, Any] | None: The attributes with their raw values, or None for other formats.
+    """
+    path = Path(path)
+    match path.suffix.lower():
         case ".cdf":
             import cdflib  # noqa: PLC0415
 
@@ -87,7 +97,7 @@ def read_global_attributes(path: Path | str, names: Iterable[str]) -> dict[str, 
         return {}
 
     path = Path(path)
-    all_attributes = _read_all_global_attributes(path)
+    all_attributes = read_all_global_attributes(path)
 
     if all_attributes is None:
         logger.warning(

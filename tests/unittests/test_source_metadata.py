@@ -366,9 +366,9 @@ def test_single_file_strategy_writes_global_metadata(tmp_path: Path, output_form
     if output_format == "mat":
         global_metadata = ep.utils.load_mat_data(path)["global_metadata"]
     else:
-        from el_paso.source_metadata import _read_all_global_attributes  # noqa: PLC0415
+        from el_paso.source_metadata import read_all_global_attributes  # noqa: PLC0415
 
-        global_metadata = ep.utils._read_flat_global_metadata(_read_all_global_attributes(path) or {})  # noqa: SLF001
+        global_metadata = ep.utils._read_flat_global_metadata(read_all_global_attributes(path) or {})  # noqa: SLF001
 
     assert as_str_list(global_metadata["source_file_names"]) == ["src_20130131.cdf", "src_20130201.cdf"]
     assert json.loads(global_metadata["source_attributes__Data_version"]) == {
