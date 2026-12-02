@@ -22,6 +22,7 @@ IRBEM_SYSAXIS_SPH = 7  # (geo in spherical)
 # package wide variables
 _release_mode: bool = False
 _release_msg: str = ""
+_release_commit: str = ""
 exit_after_download: bool = False
 skip_download: bool = False
 
