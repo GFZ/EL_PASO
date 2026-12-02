@@ -69,7 +69,7 @@ __getattr__, _lazy_dir, _lazy_all = lazy.attach(
         ],
         "download": ["download", "exit_if_download_only"],
         "download_omm": ["download_omm"],
-        "extract_variables_from_files": ["ExtractionInfo", "extract_variables_from_files"],
+        "extract_variables_from_files": ["ExtractionInfo", "GlobalAttributeInfo", "extract_variables_from_files"],
         "load_indices_solar_wind_parameters": ["load_indices_solar_wind_parameters"],
         "logger": ["setup_logging"],
         "processed_data": ["get_processed_data", "load_author_file", "set_processed_data"],
@@ -122,7 +122,7 @@ if TYPE_CHECKING:
     )
     from el_paso.download import download, exit_if_download_only
     from el_paso.download_omm import download_omm
-    from el_paso.extract_variables_from_files import ExtractionInfo, extract_variables_from_files
+    from el_paso.extract_variables_from_files import ExtractionInfo, GlobalAttributeInfo, extract_variables_from_files
     from el_paso.load_indices_solar_wind_parameters import load_indices_solar_wind_parameters
     from el_paso.logger import setup_logging
     from el_paso.processed_data import get_processed_data, load_author_file, set_processed_data
@@ -139,6 +139,7 @@ if TYPE_CHECKING:
         "ExtractionInfo",
         "GFZDataSet",
         "GFZMetaData",
+        "GlobalAttributeInfo",
         "PRBEMDataSet",
         "PRBEMMetaData",
         "SavingStrategy",
