@@ -28,6 +28,7 @@ from requests.auth import HTTPDigestAuth
 from richpool import JoblibPool
 
 import el_paso as ep
+from el_paso.processed_data import ensure_author_file_loaded
 from el_paso.utils import (
     enforce_utc_timezone,
     env_flag_enabled,
@@ -244,6 +245,8 @@ def download(
         NotImplementedError: If "monthly" cadence or an unsupported cadence is specified.
         ValueError: If `method` is not supported.
     """
+    ensure_author_file_loaded()
+
     if ep.skip_download or env_flag_enabled("EL_PASO_SKIP_DOWNLOAD"):
         logger.info("Skipping ep.download!")
         return

@@ -23,6 +23,7 @@ IRBEM_SYSAXIS_SPH = 7  # (geo in spherical)
 _release_mode: bool = False
 _release_msg: str = ""
 _release_commit: str = ""
+_processed_data: dict[str, str | list[str]] | None = None  # None: not loaded yet
 exit_after_download: bool = False
 skip_download: bool = False
 
@@ -71,6 +72,7 @@ __getattr__, _lazy_dir, _lazy_all = lazy.attach(
         "extract_variables_from_files": ["ExtractionInfo", "extract_variables_from_files"],
         "load_indices_solar_wind_parameters": ["load_indices_solar_wind_parameters"],
         "logger": ["setup_logging"],
+        "processed_data": ["get_processed_data", "load_author_file", "set_processed_data"],
         "processing": ["TimeBinMethod"],
         "release_mode": ["activate_release_mode", "get_release_msg", "is_in_release_mode"],
         "save": ["save"],
@@ -123,6 +125,7 @@ if TYPE_CHECKING:
     from el_paso.extract_variables_from_files import ExtractionInfo, extract_variables_from_files
     from el_paso.load_indices_solar_wind_parameters import load_indices_solar_wind_parameters
     from el_paso.logger import setup_logging
+    from el_paso.processed_data import get_processed_data, load_author_file, set_processed_data
     from el_paso.processing import TimeBinMethod
     from el_paso.release_mode import activate_release_mode, get_release_msg, is_in_release_mode
     from el_paso.save import save
@@ -150,8 +153,10 @@ if TYPE_CHECKING:
         "download_omm",
         "exit_if_download_only",
         "extract_variables_from_files",
+        "get_processed_data",
         "get_release_msg",
         "is_in_release_mode",
+        "load_author_file",
         "load_indices_solar_wind_parameters",
         "logger",
         "physics",
@@ -161,6 +166,7 @@ if TYPE_CHECKING:
         "satellite_availability",
         "save",
         "saving_strategies",
+        "set_processed_data",
         "setup_logging",
         "typing",
         "units",

@@ -117,6 +117,18 @@ _UNIVERSAL_OPTIONS: dict[str, tuple[Any, Any]] = {
         Annotated[bool, typer.Option("--exit-after-download", help="Download the raw files, then stop.")],
         False,
     ),
+    "author_file": (
+        Annotated[
+            Path | None,
+            typer.Option(
+                "--author-file",
+                help="YAML file with information about who processed the data (author, license, ...) to write "
+                "into the output files. Its keys are checked before anything is processed. Defaults to "
+                "author.yml or author.yaml in the current directory, if one exists.",
+            ),
+        ],
+        None,
+    ),
     "version": (
         Annotated[
             bool,
@@ -890,6 +902,12 @@ def _make_command(
         # The universal options belong to the command, not to the recipe, so they are
         # all removed before the remaining keywords are handed over.
         universal = {name: kwargs.pop(name) for name in _UNIVERSAL_PARAMETER_NAMES if name in kwargs}
+
+        # checked first, so that a typo in the file fails before anything is downloaded or processed
+        try:
+            ep.load_author_file(universal["author_file"])
+        except (FileNotFoundError, ValueError) as error:
+            raise typer.BadParameter(str(error), param_hint="--author-file") from error
 
         if universal["skip_download"]:
             ep.skip_download = True

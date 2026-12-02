@@ -43,6 +43,8 @@ This section provides a detailed reference for all modules, classes, and functio
 
 [Scripts](utilities/scripts.md)
 
+[Processed data](utilities/processed_data.md)
+
 [Release mode](utilities/release_mode.md)
 
 [Typing](utilities/typing.md)
