@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import functools
 import json
 import logging
 import re
@@ -19,6 +20,8 @@ import numpy as np
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
+
+    import git
 
 logger = logging.getLogger(__name__)
 
@@ -139,16 +142,54 @@ def collapse_attributes(per_file: Mapping[str, Mapping[str, Any]]) -> dict[str, 
     return collapsed
 
 
+def get_git_repo() -> git.Repo | None:
+    """Opens the git checkout this ``el_paso`` package is imported from.
+
+    Only a source checkout (e.g. an editable install) has one: a repository merely enclosing an
+    installed copy (e.g. a virtual environment inside a project folder) does not count.
+
+    Returns:
+        git.Repo | None: The repository, or None if there is none (or git is not available).
+    """
+    import git  # noqa: PLC0415
+
+    try:
+        package_dir = Path(__file__).resolve().parent
+        repo = git.Repo(package_dir, search_parent_directories=True)
+    except (git.InvalidGitRepositoryError, git.NoSuchPathError, git.GitCommandNotFound):
+        return None
+
+    if repo.working_tree_dir is None or Path(repo.working_tree_dir).resolve() / "el_paso" != package_dir:
+        return None
+
+    return repo
+
+
+@functools.cache
+def get_git_commit() -> str | None:
+    """Returns the git commit of the EL-PASO code that is running, looked up once.
+
+    Returns:
+        str | None: The commit hash, or None if EL-PASO is not run from a git checkout.
+    """
+    repo = get_git_repo()
+    if repo is None:
+        return None
+
+    try:
+        return repo.head.commit.hexsha
+    except ValueError:  # a repository without any commit
+        return None
+
+
 def el_paso_provenance() -> dict[str, Any]:
     """Describes this EL-PASO run, for the global metadata of processed files.
 
     Returns:
         dict[str, Any]: The EL-PASO version, the git commit of the EL-PASO code (if it runs from
-            a git checkout, or the repository given to release mode), the UTC processing date,
-            the software license and, in release mode, the release message.
+            a git checkout), the UTC processing date and the software license.
     """
     import el_paso as ep  # noqa: PLC0415
-    from el_paso.release_mode import get_git_commit  # noqa: PLC0415
 
     provenance: dict[str, Any] = {"version": ep.__version__}
 
@@ -157,9 +198,6 @@ def el_paso_provenance() -> dict[str, Any]:
 
     provenance["processing_date"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     provenance["software_license"] = SOFTWARE_LICENSE
-
-    if ep.is_in_release_mode():
-        provenance["release_note"] = ep.get_release_msg()
 
     return provenance
 
@@ -186,7 +224,7 @@ class Header:
         processed_data (dict[str, Any]): Information about the processed data set with
             `set_processed_data` (author, license, ...). Empty if it was not set.
         el_paso (dict[str, Any]): The EL-PASO provenance (version, git commit if available,
-            processing date, software license and, in release mode, the release note).
+            processing date and software license).
         other (dict[str, Any]): Any further file-level attributes in the file.
     """
 

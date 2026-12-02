@@ -80,7 +80,6 @@ nav:
           - Loading Geomagnetic Indices and Solar Wind Parameters: API_reference/utilities/load_indices_solar_wind_parameters.md
           - Magnetic Field Utilities: API_reference/utilities/magnetic_field_utilities.md
           - Physics: API_reference/physics.md
-          - Release mode: API_reference/utilities/release_mode.md
           - Scripts: API_reference/utilities/scripts.md
           - Typing: API_reference/utilities/typing.md
           - Units: API_reference/utilities/units.md

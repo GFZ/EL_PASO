@@ -499,30 +499,30 @@ def test_manual_attribute_value_overrides_file(tmp_path: Path) -> None:
 @pytest.mark.minimal
 @pytest.mark.standard
 def test_el_paso_provenance_records_git_commit(monkeypatch: pytest.MonkeyPatch) -> None:
-    from el_paso import release_mode  # noqa: PLC0415
+    from el_paso import source_metadata  # noqa: PLC0415
     from el_paso.source_metadata import el_paso_provenance  # noqa: PLC0415
 
-    monkeypatch.setattr(release_mode, "_get_installed_git_commit", lambda: "installed123")
-
-    # outside release mode, the commit of the checkout EL-PASO runs from is used
-    monkeypatch.setattr(ep, "_release_mode", False)
+    monkeypatch.setattr(source_metadata, "get_git_commit", lambda: "installed123")
     provenance = el_paso_provenance()
     assert provenance["git_commit"] == "installed123"
-    assert "release_note" not in provenance
-
-    # in release mode, the commit of the repository given to release mode is used
-    monkeypatch.setattr(ep, "_release_mode", True)
-    monkeypatch.setattr(ep, "_release_commit", "release456")
-    monkeypatch.setattr(ep, "_release_msg", "release note")
-    provenance = el_paso_provenance()
-    assert provenance["git_commit"] == "release456"
-    assert provenance["release_note"] == "release note"
-    assert flatten_global_metadata({"el_paso": provenance})["el_paso__git_commit"] == "release456"
+    assert flatten_global_metadata({"el_paso": provenance})["el_paso__git_commit"] == "installed123"
 
     # without a git checkout, the field is left out
-    monkeypatch.setattr(ep, "_release_mode", False)
-    monkeypatch.setattr(release_mode, "_get_installed_git_commit", lambda: None)
+    monkeypatch.setattr(source_metadata, "get_git_commit", lambda: None)
     assert "git_commit" not in el_paso_provenance()
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
+def test_get_git_repo() -> None:
+    import git  # noqa: PLC0415
+    from el_paso.source_metadata import get_git_repo  # noqa: PLC0415
+
+    repo_root = Path(ep.__file__).resolve().parent.parent
+    if (repo_root / ".git").exists():
+        repo = get_git_repo()
+        assert repo is not None
+        assert repo.head.commit.hexsha == git.Repo(repo_root).head.commit.hexsha
 
 
 def test_processed_data_is_optional_and_written_when_set(monkeypatch: pytest.MonkeyPatch) -> None:

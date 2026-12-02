@@ -45,8 +45,6 @@ This section provides a detailed reference for all modules, classes, and functio
 
 [Processed data](utilities/processed_data.md)
 
-[Release mode](utilities/release_mode.md)
-
 [Typing](utilities/typing.md)
 
 [Units](utilities/units.md)
