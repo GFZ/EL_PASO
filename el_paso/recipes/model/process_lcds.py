@@ -112,7 +112,9 @@ def process_lcds(
         time_var,
         alpha_eq_var,
         mag_field,
-        irbem.IrbemOptions(drift_shell_resolution=0, field_line_resolution=0),
+        # 1e-2 keeps the search fast. In strong storms the LCDS can come out a few 0.1 too high;
+        # 1e-4 is closer there, but several times slower.
+        irbem.IrbemOptions(lstar_tolerance=1e-2),
         num_cores=num_cores,
         search_params=search_params,
     )

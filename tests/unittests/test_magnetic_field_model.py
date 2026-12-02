@@ -176,7 +176,9 @@ def test_drift_loss_cone_in_igrf():
 def test_lm_keeps_magnitude_of_flagged_values():
     # IRBEM negates Lm when the mirror point is in the loss cone, but the magnitude still names the drift shell,
     # so L_m keeps it instead of turning it into NaN.
-    time_var, xgeo_var = _leo_request([(lat, -91.25) for lat in (41, 45, 57, 69, 75)])
+    # The far mirror points of the first three positions lie at 0.86 to 0.88 RE, well below the surface. Those of the
+    # last two lie above it.
+    time_var, xgeo_var = _leo_request([(25, -60), (40, -15), (55, -15), (55, 100), (-40, -20)])
     irbem_options = irbem.IrbemOptions(lstar_quantity=irbem.LstarQuantity.NONE)
 
     x_geo = xgeo_var.get_data(ep.units.RE)
@@ -190,7 +192,7 @@ def test_lm_keeps_magnitude_of_flagged_values():
         )
         .lm[0]
     )
-    assert (raw_lm < 0).any(), "the test positions no longer exercise IRBEM's negative Lm flag"
+    np.testing.assert_array_equal(raw_lm < 0, [True, True, True, False, False])
 
     out = ep.processing.compute_magnetic_field_variables(
         time_var,

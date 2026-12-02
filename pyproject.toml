@@ -63,6 +63,11 @@ el-paso = "el_paso.cli.app:main"
 ep = "el_paso.cli.app:main"
 el_paso = "el_paso.cli.app:main"
 
+# IrbemOptions.lstar_tolerance is not in irbem-elpaso 1.0.0 on PyPI. Only uv reads this entry: before releasing
+# EL-PASO, publish irbem-elpaso, remove the entry and raise the requirement above.
+[tool.uv.sources]
+irbem-elpaso = { git = "https://github.com/radiation-belts/IRBEM.git", branch = "GFZ" }
+
 [tool.hatch.version]
 path = "el_paso/__init__.py"
 
