@@ -75,7 +75,7 @@ def _first(attrs: dict[str, Any], *keys: str) -> str:
     return next((_text(attrs[key]) for key in keys if key in attrs), "")
 
 
-def _read_cdf(path: Path) -> tuple[dict[str, Any], list[FileVariable]]:
+def _read_cdf(path: Path) -> list[FileVariable]:
     import cdflib  # noqa: PLC0415
 
     cdf = cdflib.CDF(str(path))
@@ -95,10 +95,10 @@ def _read_cdf(path: Path) -> tuple[dict[str, Any], list[FileVariable]]:
                 description=_first(attrs, "CATDESC", "FIELDNAM"),
             )
         )
-    return cdf.globalattsget(), variables
+    return variables
 
 
-def _read_netcdf(path: Path) -> tuple[dict[str, Any], list[FileVariable]]:
+def _read_netcdf(path: Path) -> list[FileVariable]:
     import netCDF4  # noqa: PLC0415
 
     with netCDF4.Dataset(path) as file:
@@ -124,10 +124,10 @@ def _read_netcdf(path: Path) -> tuple[dict[str, Any], list[FileVariable]]:
                 )
             )
         variables += [FileVariable(g, "group", (), description="group: needs a custom extractor") for g in file.groups]
-        return {key: file.getncattr(key) for key in file.ncattrs()}, variables
+        return variables
 
 
-def _read_h5(path: Path) -> tuple[dict[str, Any], list[FileVariable]]:
+def _read_h5(path: Path) -> list[FileVariable]:
     import h5py  # noqa: PLC0415
 
     with h5py.File(path, "r") as file:
@@ -153,7 +153,7 @@ def _read_h5(path: Path) -> tuple[dict[str, Any], list[FileVariable]]:
                         description=_first(attrs, "long_name", "description", "Description", "CATDESC"),
                     )
                 )
-        return dict(file.attrs), variables
+        return variables
 
 
 def _read_json_headed_ascii(path: Path, header: dict[str, Any]) -> list[FileVariable]:
@@ -277,7 +277,11 @@ def inspect_file(
     if suffix in _ASCII_SUFFIXES:
         attributes, variables = _read_ascii(path, sep, skiprows, header=header)
     elif reader := {".cdf": _read_cdf, ".nc": _read_netcdf, ".h5": _read_h5}.get(suffix):
-        attributes, variables = reader(path)
+        from el_paso.source_metadata import read_all_global_attributes  # noqa: PLC0415
+
+        # the same reader `GlobalAttributeInfo` uses, so what is shown here can be requested there
+        attributes = read_all_global_attributes(path) or {}
+        variables = reader(path)
     else:
         msg = f"Cannot inspect '{path.suffix}' files. Supported suffixes: .cdf, .h5, .nc, {', '.join(_ASCII_SUFFIXES)}."
         raise ValueError(msg)

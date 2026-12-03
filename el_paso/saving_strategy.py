@@ -1,5 +1,7 @@
 # SPDX-FileCopyrightText: 2025 GFZ Helmholtz Centre for Geosciences
+# SPDX-FileCopyrightText: 2026 GFZ Helmholtz Centre for Geosciences
 # SPDX-FileContributor: Bernhard Haas
+# SPDX-FileContributor: Sahil Jhawar
 #
 # SPDX-License-Identifier: Apache-2.0
 
@@ -14,13 +16,14 @@ from abc import ABC, abstractmethod
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
 from astropy import units as u
 
 import el_paso as ep
 from el_paso.one_of import OneOf, alternatives_of, describe, resolve_name
+from el_paso.source_metadata import as_str_list, merge_global_metadata
 
 logger = logging.getLogger(__name__)
 
@@ -301,8 +304,8 @@ class SavingStrategy(ABC):
 
         existing_data_internal: SavedDataDict = {}
         for name, value in existing_data.items():
-            if name == "metadata":
-                existing_data_internal["metadata"] = value
+            if name in ("metadata", "global_metadata"):
+                existing_data_internal[name] = value
             else:
                 internal_name = self.data_standard.get_internal_name(name)
                 if internal_name is None:
@@ -320,14 +323,20 @@ class SavingStrategy(ABC):
         new_metadata = new_data.get("metadata", {})
         if isinstance(existing_metadata, dict) and isinstance(new_metadata, dict):
             merged["metadata"] = {**existing_metadata, **new_metadata}
+            self._union_variable_source_files(merged["metadata"], existing_metadata, new_metadata)
         elif "metadata" in new_data:
             merged["metadata"] = new_metadata
         elif "metadata" in existing_data_internal:
             merged["metadata"] = existing_metadata
 
+        if "global_metadata" in new_data or "global_metadata" in existing_data_internal:
+            merged["global_metadata"] = merge_global_metadata(
+                existing_data_internal.get("global_metadata"), new_data.get("global_metadata", {})
+            )
+
         all_keys = set(existing_data_internal.keys()) | set(new_data.keys())
         for key in all_keys:
-            if key == "metadata" or key.startswith("__"):
+            if key in ("metadata", "global_metadata") or key.startswith("__"):
                 continue
 
             if key not in existing_data_internal:
@@ -364,6 +373,39 @@ class SavingStrategy(ABC):
             merged[key] = merged_val
 
         return merged
+
+    def _union_variable_source_files(
+        self,
+        merged_metadata: dict[str, Any],
+        existing_metadata: dict[str, Any],
+        new_metadata: dict[str, Any],
+    ) -> None:
+        """Combines each appended variable's source files with those already in the file.
+
+        Existing metadata may be keyed by standard name (as loaded from the file), new metadata
+        is keyed by internal name.
+        """
+        for internal_name, new_entry in new_metadata.items():
+            if not isinstance(new_entry, dict) or "source_files" not in new_entry:
+                continue
+
+            existing_entry = existing_metadata.get(internal_name)
+            if existing_entry is None:
+                try:
+                    existing_entry = existing_metadata.get(
+                        self.data_standard.get_standard_name(cast("InternalName", internal_name))
+                    )
+                except (KeyError, ValueError):
+                    existing_entry = None
+            if not isinstance(existing_entry, dict):
+                continue
+
+            existing_files = as_str_list(existing_entry.get("source_files", existing_entry.get("source")))
+            new_files = as_str_list(new_entry["source_files"])
+            merged_metadata[internal_name] = {
+                **new_entry,
+                "source_files": list(dict.fromkeys(existing_files + new_files)),
+            }
 
     def _validate_netcdf_appendable(self, file_path: Path) -> None:
         """Validate that the existing NetCDF file has an unlimited time dimension."""
@@ -446,6 +488,8 @@ class SavingStrategy(ABC):
                     and "Epoch" in self.data_standard.get_dependencies(key)
                 ):
                     var_to_save.truncate(time_var, start_time.timestamp(), end_time.timestamp())
+                elif start_time is not None and end_time is not None:
+                    var_to_save.restrict_source_files(start_time, end_time)
                 var_to_save = self.standardize_variable(
                     var_to_save, key, first_call_of_interval=first_call_of_interval, available_keys=available_keys
                 )
@@ -472,6 +516,8 @@ class SavingStrategy(ABC):
                     and "Epoch" in self.data_standard.get_dependencies(resolved_name)
                 ):
                     var_to_save.truncate(time_var, start_time.timestamp(), end_time.timestamp())
+                elif start_time is not None and end_time is not None:
+                    var_to_save.restrict_source_files(start_time, end_time)
 
                 var_to_save = self.standardize_variable(
                     var_to_save,

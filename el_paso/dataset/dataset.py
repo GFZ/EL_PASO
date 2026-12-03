@@ -21,6 +21,7 @@ import el_paso as ep
 from el_paso.dataset.metadata import DatasetMetadata
 from el_paso.dataset.utils import is_xr_variable, join_var
 from el_paso.one_of import alternatives_of
+from el_paso.source_metadata import merge_global_metadata
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -190,6 +191,7 @@ class DataSet:
             "_loaders",
             "_currently_loading",
             "_open_resources",
+            "global_metadata",
         }
     )
 
@@ -241,6 +243,7 @@ class DataSet:
         self._end_time = end_time
         self._date_list = self.saving_strategy.get_time_intervals_to_save(start_time, end_time)
         self.metadata = DatasetMetadata(self)
+        self._header_flat: dict[str, Any] = {}
 
         self._loaders: dict[str, FormatLoader] = {
             ".mat": ep.utils.load_mat_data,
@@ -582,6 +585,11 @@ class DataSet:
                                 metadata_key,
                                 metadata_value,
                             )
+                    continue
+
+                if key == "global_metadata":
+                    if isinstance(var_arr, dict):
+                        self._header_flat = merge_global_metadata(self._header_flat, var_arr)
                     continue
 
                 if key == "__open_resources__":

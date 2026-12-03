@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from astropy import units as u
 
+from el_paso.source_metadata import Header
 from el_paso.variable import VariableMetadata
 
 if TYPE_CHECKING:
@@ -27,6 +28,16 @@ class DatasetMetadata:
     def __init__(self, dataset: DataSet | None = None) -> None:
         """Create a metadata namespace bound to a dataset."""
         self._dataset = dataset
+
+    @property
+    def header(self) -> Header:
+        """The file-level metadata (source files and attributes, data usage, EL-PASO provenance).
+
+        It is read from the files together with the first variable that gets loaded, so it is
+        empty until a variable has been accessed.
+        """
+        flat = self._dataset._header_flat if self._dataset is not None else {}  # noqa: SLF001
+        return Header.from_flat(flat)
 
     def _coerce_metadata(self, value: object) -> VariableMetadata | object:
         if isinstance(value, VariableMetadata):

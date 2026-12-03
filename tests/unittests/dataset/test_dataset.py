@@ -1030,3 +1030,13 @@ def test_file_coverage_range_inside_one_file(tmp_path: Path) -> None:
 def test_file_coverage_unknown_name_raises(gfz_dataset: DataSet) -> None:
     with pytest.raises(ValueError, match="not part of the chosen saving strategy"):
         gfz_dataset.get_file_coverage(["NotAVariable"])  # ty:ignore[invalid-argument-type]
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
+def test_dataset_loads_header(mock_dataset: DataSet) -> None:
+    _ = mock_dataset.Flux
+
+    header = mock_dataset.metadata.header
+    assert header.source_file_names == ["mocked_input.cdf"]
+    assert header.el_paso["version"] == ep.__version__

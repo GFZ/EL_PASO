@@ -1,4 +1,5 @@
 # SPDX-FileCopyrightText: 2025 GFZ Helmholtz Centre for Geosciences
+# SPDX-FileCopyrightText: 2026 GFZ Helmholtz Centre for Geosciences
 # SPDX-FileContributor: Bernhard Haas
 # SPDX-FileContributor: Sahil Jhawar
 #
@@ -15,6 +16,8 @@ import numpy as np
 
 from el_paso.data_standard import NullDataStandard
 from el_paso.saving_strategy import OutputFile, SavingStrategy
+from el_paso.source_metadata import global_metadata_to_mat_struct
+from el_paso.utils import global_metadata_to_cdf_attrs, global_metadata_to_netcdf_attrs, write_h5_global_metadata
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -245,8 +248,12 @@ class SingleFileStrategy(SavingStrategy):
         import netCDF4 as nC  # noqa: PLC0415
 
         with nC.Dataset(file_path, "w", format="NETCDF4") as file:
+            global_metadata = data_dict.get("global_metadata")
+            if global_metadata:
+                file.setncatts(global_metadata_to_netcdf_attrs(global_metadata))
+
             for path, value in data_dict.items():
-                if path == "metadata":
+                if path in ("metadata", "global_metadata"):
                     continue
 
                 if value.size == 0:
@@ -341,6 +348,12 @@ class SingleFileStrategy(SavingStrategy):
         """
         from scipy.io import savemat  # noqa: PLC0415
 
+        if data_dict.get("global_metadata"):
+            data_dict = {
+                **data_dict,
+                "global_metadata": global_metadata_to_mat_struct(data_dict["global_metadata"]),
+            }
+
         savemat(str(file_path), data_dict)
 
     def _write_h5_file(self, file_path: Path, data_dict: dict[str, Any]) -> None:
@@ -358,8 +371,12 @@ class SingleFileStrategy(SavingStrategy):
         import h5py  # noqa: PLC0415
 
         with h5py.File(file_path, "w") as file:
+            global_metadata = data_dict.get("global_metadata")
+            if global_metadata:
+                write_h5_global_metadata(file, global_metadata)
+
             for path, value in data_dict.items():
-                if path == "metadata":
+                if path in ("metadata", "global_metadata"):
                     continue
 
                 path_parts = path.split("/")
@@ -399,10 +416,9 @@ class SingleFileStrategy(SavingStrategy):
 
             try:
                 metadata = data_dict.get("metadata")
+                global_attrs: dict[str, dict[int, Any]] = {}
 
                 if isinstance(metadata, dict):
-                    global_attrs: dict[str, dict[int, Any]] = {}
-
                     for attr_name, attr_value in metadata.items():
                         attr_name_str = str(attr_name)
 
@@ -427,11 +443,15 @@ class SingleFileStrategy(SavingStrategy):
                         else:
                             global_attrs[attr_name_str] = {0: attr_value}
 
-                    if global_attrs:
-                        cdf_file.write_globalattrs(global_attrs)
+                global_metadata = data_dict.get("global_metadata")
+                if global_metadata:
+                    global_attrs.update(global_metadata_to_cdf_attrs(global_metadata))
+
+                if global_attrs:
+                    cdf_file.write_globalattrs(global_attrs)
 
                 for var_name, var_data in data_dict.items():
-                    if var_name == "metadata":
+                    if var_name in ("metadata", "global_metadata"):
                         continue
 
                     if getattr(var_data, "size", 0) == 0:

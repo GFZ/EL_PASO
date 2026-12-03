@@ -1176,3 +1176,52 @@ def test_group_usage_names_what_comes_next(args: list[str], usage: str) -> None:
     result = invoke_app([*args, "--help"], env={"COLUMNS": "200"})
 
     assert usage in " ".join(click.unstyle(result.output).replace("el-paso", "ep").split())
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
+def test_author_file_is_loaded_before_processing(
+    stub_app: typer.Typer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ep, "_processed_data", {})
+    info_file = tmp_path / "info.yaml"
+    info_file.write_text("author: Jane Doe\nlicense: CC-BY-4.0\n", encoding="utf-8")
+
+    result = runner.invoke(stub_app, ["2013-03-16", "2013-03-17", "--author-file", str(info_file)])
+
+    assert result.exit_code == 0, result.output
+    assert len(calls) == 1
+    assert ep.get_processed_data() == {"author": ["Jane Doe"], "license": "CC-BY-4.0"}
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        ("licence: CC-BY-4.0\n", "Did you mean 'license'?"),
+        ("author: 5\n", "'author' must be a string or a list of strings"),
+    ],
+)
+def test_invalid_author_file_fails_before_processing(
+    stub_app: typer.Typer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, content: str, message: str
+) -> None:
+    monkeypatch.setattr(ep, "_processed_data", {})
+    info_file = tmp_path / "info.yaml"
+    info_file.write_text(content, encoding="utf-8")
+
+    result = runner.invoke(stub_app, ["2013-03-16", "2013-03-17", "--author-file", str(info_file)])
+
+    assert result.exit_code == 2, result.output
+    assert message in " ".join(click.unstyle(result.output).replace("│", " ").split())
+    assert not calls
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
+def test_missing_author_file_fails(stub_app: typer.Typer, tmp_path: Path) -> None:
+    result = runner.invoke(stub_app, ["2013-03-16", "2013-03-17", "--author-file", str(tmp_path / "no.yaml")])
+
+    assert result.exit_code == 2, result.output
+    assert "not found" in " ".join(click.unstyle(result.output).replace("│", " ").split())
+    assert not calls

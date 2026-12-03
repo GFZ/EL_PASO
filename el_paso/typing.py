@@ -198,7 +198,7 @@ Generated from `GFZStandard().variable_infos` by `hooks/generate_metadata_stubs.
 generated block by hand; edit `el_paso/data_standards/gfz_standard.py` and regenerate instead.
 """
 
-StandardName: TypeAlias = PRBEMName | GFZVarNames | Literal["metadata"]
+StandardName: TypeAlias = PRBEMName | GFZVarNames | Literal["metadata", "global_metadata"]
 """Any standard-facing variable name accepted by EL-PASO data standards."""
 
 MagneticFieldLiteral: TypeAlias = Literal[
@@ -236,8 +236,9 @@ VariablesDict: TypeAlias = dict[InternalName, Variable]
 """Dictionary of `Variable` objects to save, keyed by internal variable name. The type of
 `save()`'s `variables_dict` parameter."""
 
-SavedDataDict: TypeAlias = dict[InternalName | Literal["metadata"], Any]
-"""Dictionary passed to saving backends, keyed by internal variable name or metadata."""
+SavedDataDict: TypeAlias = dict[InternalName | Literal["metadata", "global_metadata"], Any]
+"""Dictionary passed to saving backends, keyed by internal variable name, ``"metadata"`` (per-variable
+metadata) or ``"global_metadata"`` (file-level metadata)."""
 
 FileLoader: TypeAlias = Callable[[Path], dict[StandardName, Any]]
 """Callable that loads a data file into a dictionary keyed by standard variable names."""
