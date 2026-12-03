@@ -735,7 +735,7 @@ def get_mirror_point(
 
 def _make_lstar_shell_splitting_parallel(
     it: int,
-) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
     context = _get_worker_context()
 
     x_dict_single = context.position_at(it)
@@ -744,14 +744,14 @@ def _make_lstar_shell_splitting_parallel(
 
     output = context.model.make_lstar_shell_splitting(context.datetimes[it], x_dict_single, maginput, pitch_angles)
 
-    return output.lm[:, 0], output.lstar[:, 0], output.xj[:, 0]
+    return output.lm[:, 0], output.lstar[:, 0], output.xj[:, 0], output.blocal[:, 0]
 
 
 @timed_function()
 def get_Lstar(
     xgeo_var: ep.Variable, time_var: ep.Variable, pa_local_var: ep.Variable, irbem_input: IrbemInput
 ) -> dict[str, ep.Variable]:
-    """Calculates Lm, Lstar, and the third adiabatic invariant (J).
+    """Calculates Lm, Lstar, the third adiabatic invariant (J), and the magnetic field at the mirror point.
 
     This function computes Lm and Lstar for each satellite position and local
     pitch angle. These are crucial parameters for characterizing particle drift shells
@@ -764,11 +764,12 @@ def get_Lstar(
         irbem_input (IrbemInput): A data class with all required IRBEM input parameters.
 
     Returns:
-        dict[str, ep.Variable]: A dictionary containing the calculated `Lm`, `Lstar`, and `XJ` variables.
+        dict[str, ep.Variable]: A dictionary containing the calculated `Lm`, `Lstar`, `XJ`, and `B_mirr` variables.
         `Lm` is always returned as a magnitude: IRBEM negates it for particles whose mirror point is in
         the loss cone, but its absolute value is still the L of their drift shell, so it is kept rather
         than discarded. It is NaN only where IRBEM returns no value at all. `Lstar` and `XJ` are NaN
-        for any negative value.
+        for any negative value. `B_mirr` is the field at the mirror point, which IRBEM returns as `blocal`
+        of each pitch angle, so that `get_mirror_point` does not have to search for it.
     """
     logger.info("\tCalculating Lstar and J ...")
 
@@ -813,11 +814,13 @@ def get_Lstar(
     Lm = np.empty_like(pa_local)
     Lstar = np.empty_like(pa_local)
     xj = np.empty_like(pa_local)
+    B_mirr = np.empty_like(pa_local)
 
     for i in range(len(datetimes)):
         Lm[i, :] = results[i][0]
         Lstar[i, :] = results[i][1]
         xj[i, :] = results[i][2]
+        B_mirr[i, :] = results[i][3]
 
     # IRBEM negates Lm (and L*) when the mirror point is in the loss cone, i.e. the particle cannot
     # bounce, but the absolute value still names the drift shell concerned. For Lm that magnitude is
@@ -855,10 +858,16 @@ def get_Lstar(
         f"Calculated XJ using IRBEM model {irbem_input.magnetic_field} with options {irbem_input.irbem_options}."
     )
 
+    B_mirr_var = ep.Variable(data=B_mirr.astype(np.float64), original_unit=u.nT)
+    B_mirr_var.metadata.add_processing_note(
+        f"Calculated B_mirr using IRBEM model {irbem_input.magnetic_field} with options {irbem_input.irbem_options}."
+    )
+
     return {
         create_var_name("L_m", irbem_input.magnetic_field): Lm_var,
         create_var_name("L_star", irbem_input.magnetic_field): Lstar_var,
         create_var_name("I", irbem_input.magnetic_field): XJ_var,
+        create_var_name("B_mirr", irbem_input.magnetic_field): B_mirr_var,
     }
 
 
