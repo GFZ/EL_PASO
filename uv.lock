@@ -1189,7 +1189,7 @@ docs = [
     { name = "mkdocs-asciinema-player", specifier = ">=1.2.0" },
     { name = "mkdocs-jupyter" },
     { name = "mkdocs-material" },
-    { name = "mkdocs-releasekit", specifier = ">=1.0.0" },
+    { name = "mkdocs-releasekit", specifier = ">=1.0.2" },
     { name = "mkdocstrings-python" },
     { name = "termynal" },
 ]
@@ -2360,16 +2360,17 @@ wheels = [
 
 [[package]]
 name = "mkdocs-releasekit"
-version = "1.0.0"
+version = "1.0.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
+    { name = "jinja2" },
     { name = "mkdocs" },
     { name = "tenacity" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/5d/31/1cf82f3878cf61cd53c2d3e6e7964fca23c1976f83d984a967057eeb9f78/mkdocs_releasekit-1.0.0.tar.gz", hash = "sha256:89c79fffbc707abc0f35c280116e6d873d3d2a6f84af2e1f9ff179db2000c921", size = 94566, upload-time = "2026-12-03T11:04:24.833Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ea/5e/cc316b65aa99207caaa4f32a7c9c32a28be1276a80efe9315fc41222da90/mkdocs_releasekit-1.0.2.tar.gz", hash = "sha256:a126b8e33f42526b9afd7b222dd5948d164670ab528743869eff77fae32ee4af", size = 114707, upload-time = "2026-12-03T20:39:29.896Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/71/37/49ae30d8aba38c7a0e92556722a79e414932dd8031e3cf2be7e6cd68547d/mkdocs_releasekit-1.0.0-py3-none-any.whl", hash = "sha256:0da767fefd480ae9b098675f96a3154c2e8e24530dd9842f5e407294e011aa38", size = 16813, upload-time = "2026-12-03T11:04:24.015Z" },
+    { url = "https://files.pythonhosted.org/packages/62/a7/7cb8dc5a8bdd27699cb4f10d0fe8c557b9cbb0e6dbe80fa8971a3aff4b0e/mkdocs_releasekit-1.0.2-py3-none-any.whl", hash = "sha256:ae0c9cd6a5b92f94294e11d88d31d22d7427f17d12679e52c2c9a58fec439f8f", size = 26647, upload-time = "2026-12-03T20:39:29.098Z" },
 ]
 
 [[package]]

@@ -156,6 +156,15 @@ plugins:
   - releasekit:
       github: https://github.com/GFZ/EL_PASO/releases
       pypi: https://pypi.org/project/el-paso
+      badges: true
+      show_author: true
+      show_compare: true
+      show_assets: true
+      breaking_summary: true
+      group_by: minor
+      collapse_older: 1
+      collapse_notes: true
+      toc_depth: 4
   - mkdocs-jupyter:
       include:
         - "tutorials/*.ipynb"
