@@ -1689,7 +1689,7 @@ wheels = [
 [[package]]
 name = "irbem-elpaso"
 version = "1.0.0"
-source = { git = "https://github.com/radiation-belts/IRBEM.git?branch=GFZ#6e1ae9444824d3481c69e9121376a2a24afa77e2" }
+source = { git = "https://github.com/radiation-belts/IRBEM.git?branch=GFZ#6d85861d0a7acad569bd30509963ae134239767b" }
 dependencies = [
     { name = "numpy" },
     { name = "python-dateutil" },
