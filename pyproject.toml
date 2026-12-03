@@ -119,4 +119,5 @@ docs = [
     "mkdocs-jupyter",
     "termynal",
     "mkdocs-asciinema-player>=1.2.0",
+    "mkdocs-releasekit>=1.0.0",
 ]

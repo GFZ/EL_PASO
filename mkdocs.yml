@@ -119,6 +119,7 @@ nav:
       - Magnetic Field Processing: tutorials/5_magnetic_field_processing.ipynb
       - Datasets: tutorials/6_loading_processed_data_using_datasets.ipynb
       - Custom File Cadence: tutorials/7_advanced_custom_download_and_variable_extraction.ipynb
+  - Changelog: changelog.md
 
 markdown_extensions:
   - admonition
@@ -152,6 +153,9 @@ plugins:
             - https://docs.astropy.org/en/stable/objects.inv
 
   - search
+  - releasekit:
+      github: https://github.com/GFZ/EL_PASO/releases
+      pypi: https://pypi.org/project/el-paso
   - mkdocs-jupyter:
       include:
         - "tutorials/*.ipynb"
