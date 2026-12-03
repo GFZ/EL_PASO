@@ -1,0 +1,23 @@
+mkdocs.yml
+  s_64b937dbd5f1a2::t_27162031b50e13 159-167
+pyproject.toml
+  s_64b937dbd5f1a2::t_3d102d086875fa 122
+uv.lock
+  s_64b937dbd5f1a2::t_b1e67ae0923371 1192,2363,2367,2371,2373
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "23d4fab0add61202bd4d20667659a847fce36d27",
+  "prompts": {},
+  "sessions": {
+    "s_64b937dbd5f1a2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "33f10c1d-c84c-4f60-bfce-246c442fe160",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Sahil Jhawar <sahil.jhawar448@gmail.com>"
+    }
+  }
+}
