@@ -101,6 +101,14 @@ class LCDSStrategy(SavingStrategy):
     def get_file_name_stem(self) -> str:
         return "LCDS"
 
+    def get_print_name(self) -> str:
+        """Returns ``"LCDS"``: the LCDS belongs to no satellite or instrument.
+
+        Returns:
+            str: The print name of the saved data.
+        """
+        return "LCDS"
+
     def get_file_path(self, interval_start: datetime, interval_end: datetime, output_file: OutputFile) -> Path:  # noqa: ARG002
         """Generate the monthly file path for the configured format."""
         start_year_month_day = interval_start.strftime("%Y%m%d")

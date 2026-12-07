@@ -482,7 +482,7 @@ class DataSet:
         Returns:
             str: The print name of the dataset.
         """
-        return self.saving_strategy.satellite + " " + self.saving_strategy.instrument
+        return self.saving_strategy.get_print_name()
 
     def _compute_P(self) -> None:
         # Strategies without MLT get an empty array
