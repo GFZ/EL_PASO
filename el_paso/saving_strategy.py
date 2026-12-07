@@ -389,6 +389,17 @@ class SavingStrategy(ABC):
         """
         return self.base_data_path / self.mission.upper() / self.satellite.lower() / self.instrument.lower()
 
+    def get_print_name(self) -> str:
+        """Returns the name of the saved data for plot titles and messages.
+
+        The default is ``"satellite instrument"``. Strategies whose data belongs to no satellite
+        (e.g. the LCDS) override it.
+
+        Returns:
+            str: The print name of the saved data.
+        """
+        return self.satellite + " " + self.instrument
+
     @abstractmethod
     def get_file_name_stem(self) -> str:
         """Returns the base file name (without extension) used to build output file names.

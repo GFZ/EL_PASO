@@ -647,6 +647,19 @@ def test_comparison_without_computed_property_inputs(tmp_path: Path) -> None:
 
 @pytest.mark.minimal
 @pytest.mark.standard
+def test_get_print_name_of_strategy_without_satellite(tmp_path: Path) -> None:
+    """The LCDS strategy has no satellite or instrument; its datasets are named "LCDS"."""
+    strategy = ep.saving_strategies.LCDSStrategy(tmp_path, "T89", ep.data_standards.GFZStandard(), "nc")
+    start_time = datetime(2013, 1, 1, tzinfo=timezone.utc)
+    end_time = datetime(2013, 1, 2, tzinfo=timezone.utc)
+
+    dataset = DataSet(saving_strategy=strategy, start_time=start_time, end_time=end_time, verbose=False)
+
+    assert dataset.get_print_name() == "LCDS"
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
 @pytest.mark.parametrize("file_format", ["nc", "h5", "cdf", "mat"])
 @pytest.mark.parametrize("data_standard", [ep.data_standards.PRBEMStandard, ep.data_standards.GFZStandard])
 def test_dataset_equality_accepts_data_saved_with_different_strategies_but_same_standards(
