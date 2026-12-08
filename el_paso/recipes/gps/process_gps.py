@@ -82,11 +82,21 @@ def _parse_lanl_gps_header(file_path: str) -> dict:
     return json.loads("".join(header_lines))
 
 
+# Time columns are needed to build Epoch, so they stay valid. Flagged records remain on the
+# time axis and only their data is set to NaN.
+_UNMASKED_COLUMNS = {"decimal_day", "year"}
+
+
 def extract_data_from_lanl_gps_ascii(file_path, extraction_infos):  # noqa: ANN001, ANN201
-    """Custom extractor for LANL GPS ns41-style ASCII files (JSON header + no-header data block)."""
+    """Custom extractor for LANL GPS ns41-style ASCII files (JSON header + no-header data block).
+
+    Records flagged with dropped_data == 1 are invalid as a whole, so all time-dependent
+    variables (except the time columns) are set to NaN for those records.
+    """
     header = _parse_lanl_gps_header(file_path)
     data_block = np.loadtxt(file_path, comments="#")
 
+    dropped = data_block[:, header["dropped_data"]["START_COLUMN"]] == 1
     data = {}
     for info in extraction_infos:
         name = info.name_or_column
@@ -97,11 +107,14 @@ def extract_data_from_lanl_gps_ascii(file_path, extraction_infos):  # noqa: ANN0
         (dimension,) = header[name]["DIMENSION"]
 
         if info.is_time_dependent:
-            data[name] = (
+            values = (
                 data_block[:, start_column]
                 if dimension == 1
                 else data_block[:, start_column : start_column + dimension]
-            )
+            ).copy()
+            if name not in _UNMASKED_COLUMNS:
+                values[dropped] = np.nan
+            data[name] = values
         else:
             block = data_block[:, start_column : start_column + dimension]
             valid = np.all(block > 0, axis=1)
