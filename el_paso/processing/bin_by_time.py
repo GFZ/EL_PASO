@@ -1,5 +1,7 @@
 # SPDX-FileCopyrightText: 2025 GFZ Helmholtz Centre for Geosciences
+# SPDX-FileCopyrightText: 2026 GFZ Helmholtz Centre for Geosciences
 # SPDX-FileContributor: Bernhard Haas
+# SPDX-FileContributor: Sahil Jhawar
 #
 # SPDX-License-Identifier: Apache-2.0
 
@@ -230,7 +232,12 @@ def bin_by_time(
             f" and cadence of {time_binning_cadence.total_seconds() / 60} minutes"
         )
 
-    new_time_var = ep.Variable(data=binned_time, original_unit=ep.units.posixtime)
+    new_time_var = ep.Variable(
+        data=binned_time,
+        original_unit=ep.units.posixtime,
+        source_files=list(time_variable.metadata.source_files),
+        source_file_info=time_variable.metadata.source_file_info,
+    )
     new_time_var.metadata.add_processing_note("Created while time binning.")
 
     return new_time_var

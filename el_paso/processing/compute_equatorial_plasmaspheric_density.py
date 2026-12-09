@@ -1,5 +1,7 @@
 # SPDX-FileCopyrightText: 2025 GFZ Helmholtz Centre for Geosciences
+# SPDX-FileCopyrightText: 2026 GFZ Helmholtz Centre for Geosciences
 # SPDX-FileContributor: Bernhard Haas
+# SPDX-FileContributor: Sahil Jhawar
 #
 # SPDX-License-Identifier: Apache-2.0
 
@@ -62,6 +64,7 @@ def compute_equatorial_plasmaspheric_density(
 
     mapped_density_var = ep.Variable(original_unit=u.cm ** (-3))
     mapped_density_var.metadata.source_files = density_var.metadata.source_files
+    mapped_density_var.metadata.source_file_info = dict(density_var.metadata.source_file_info)
 
     match method:
         case "Denton_average":

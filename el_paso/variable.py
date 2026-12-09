@@ -1,5 +1,7 @@
 # SPDX-FileCopyrightText: 2025 GFZ Helmholtz Centre for Geosciences
+# SPDX-FileCopyrightText: 2026 GFZ Helmholtz Centre for Geosciences
 # SPDX-FileContributor: Bernhard Haas
+# SPDX-FileContributor: Sahil Jhawar
 #
 # SPDX-License-Identifier: Apache-2.0
 
@@ -17,9 +19,37 @@ import el_paso as ep
 from el_paso.utils import enforce_utc_timezone
 
 if typing.TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from numpy.typing import NDArray
 
     from el_paso.typing import StandardName
+
+
+@dataclass(frozen=True)
+class SourceFileInfo:
+    """Provenance of one source file a variable holds data from.
+
+    Attributes:
+        start (float | None): Start of the time interval the file covers, as posix time.
+            None if unknown.
+        end (float | None): End of the time interval the file covers, as posix time.
+            None if unknown.
+        attributes (Mapping[str, Any]): Requested global attributes of the file.
+    """
+
+    start: float | None = None
+    end: float | None = None
+    attributes: Mapping[str, typing.Any] = field(default_factory=dict)
+
+    def overlaps(self, start_time: float, end_time: float) -> bool:
+        """Returns whether the file's time interval overlaps the given one.
+
+        A file with an unknown interval always overlaps.
+        """
+        if self.start is None or self.end is None:
+            return True
+        return self.start <= end_time and self.end >= start_time
 
 
 @dataclass
@@ -33,6 +63,8 @@ class VariableMetadata:
             Defaults to 0.
         source_files (list[str]): The list of SourceFiles, which variable contains
             data from. Defaults to an empty list.
+        source_file_info (Mapping[str, SourceFileInfo]): Time interval and requested global
+            attributes per source file name. Defaults to an empty dict.
         description (str): The description of the variable explaining what kind of data
             this variable contains. Defaults to "".
         processing_notes (str): The processing notes of the variable explaining all
@@ -47,6 +79,7 @@ class VariableMetadata:
     description: str = ""
     processing_notes: str = ""
     standard_name: str = ""
+    source_file_info: Mapping[str, SourceFileInfo] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         """Initializes the processing_steps_counter attribute to 1 after the dataclass has been instantiated.
@@ -54,9 +87,6 @@ class VariableMetadata:
         This method is automatically called by the dataclass after the __init__ method.
         """
         self.processing_steps_counter = 1
-
-        if ep.is_in_release_mode():
-            self.processing_notes += ep.get_release_msg() + "\n"
 
     def add_processing_note(self, processing_note: str) -> None:
         """Adds a processing note to the metadata.
@@ -95,6 +125,7 @@ class Variable:
         processing_notes: str = "",
         standard_name: StandardName = "",  # ty:ignore[invalid-parameter-default]
         source_files: list[str] | None = None,
+        source_file_info: Mapping[str, SourceFileInfo] | None = None,
     ) -> None:
         """Initializes a Variable instance.
 
@@ -107,6 +138,8 @@ class Variable:
             standard_name (StandardName): The standard name of the variable. Defaults to "".
             source_files (list[str] | None): Files the data was read from. Defaults to an
                 empty list if None.
+            source_file_info (Mapping[str, SourceFileInfo] | None): Time interval and global
+                attributes per source file name. Defaults to an empty dict if None.
         """
         self._data = np.array([]) if data is None else data
 
@@ -119,6 +152,7 @@ class Variable:
             processing_notes=processing_notes,
             standard_name=standard_name,
             source_files=source_files,
+            source_file_info=dict(source_file_info or {}),
         )
 
     def __repr__(self) -> str:
@@ -269,6 +303,29 @@ class Variable:
         time_var_data = time_variable.get_data(ep.units.posixtime)
 
         self._data = self._data[(time_var_data >= start_time) & (time_var_data <= end_time)]
+        self.restrict_source_files(start_time, end_time)
+
+    def restrict_source_files(self, start_time: float | datetime, end_time: float | datetime) -> None:
+        """Keeps only the source files whose time interval overlaps the given one.
+
+        Files without a known time interval (see `VariableMetadata.source_file_info`) are kept.
+
+        Args:
+            start_time (float | datetime): Start of the interval, as posix time or `datetime`.
+            end_time (float | datetime): End of the interval, as posix time or `datetime`.
+        """
+        if isinstance(start_time, datetime):
+            start_time = enforce_utc_timezone(start_time).timestamp()
+        if isinstance(end_time, datetime):
+            end_time = enforce_utc_timezone(end_time).timestamp()
+
+        info = self.metadata.source_file_info
+        kept = [
+            name for name in self.metadata.source_files if name not in info or info[name].overlaps(start_time, end_time)
+        ]
+
+        self.metadata.source_files = kept
+        self.metadata.source_file_info = {name: info[name] for name in kept if name in info}
 
     def merge(
         self,
@@ -332,6 +389,10 @@ class Variable:
         self.metadata.source_files = list(
             dict.fromkeys(self.metadata.source_files + other_variable.metadata.source_files)
         )
+        self.metadata.source_file_info = {
+            **self.metadata.source_file_info,
+            **other_variable.metadata.source_file_info,
+        }
 
         merged_time_variable = Variable(
             original_unit=ep.units.posixtime,
@@ -343,6 +404,10 @@ class Variable:
         merged_time_variable.metadata.source_files = list(
             dict.fromkeys(time_variable.metadata.source_files + other_time_variable.metadata.source_files)
         )
+        merged_time_variable.metadata.source_file_info = {
+            **time_variable.metadata.source_file_info,
+            **other_time_variable.metadata.source_file_info,
+        }
 
         return merged_time_variable
 

@@ -59,9 +59,6 @@ Credentials come from the environment when not passed as arguments: `CLIENT_ID`/
 
 `compute_magnetic_field_variables` caches IRBEM results with joblib in `~/.elpaso/joblib_cache` (`el_paso/cache.py`). The cache is removed at exit after a successful run and kept after a crash, and `import el_paso` cleans up stale caches.
 
-## Release mode
-`ep.activate_release_mode(...)` (`el_paso/release_mode.py`) stamps processed output with the user, package version, and git commit hash, and refuses to run on a dirty repository unless `dirty_ok=True`. Production data runs use it, so don't weaken the clean-repo check.
-
 ## Data standards
 `el_paso/data_standards/gfz_standard.py` and `prbem_standard.py` each declare a `variable_infos` mapping of standard variable name → `VariableInfo` (units, description). `hooks/generate_metadata_stubs.py` uses these to regenerate matching typed attribute blocks in `el_paso/typing.py` (the `GFZVarNames` Literal), `el_paso/dataset/metadata.py`, and `el_paso/dataset/dataset_implementations.py`. Never hand-edit those generated blocks; change the standard's `variable_infos` and let the hook regenerate them instead. Class-body blocks sit between `# BEGIN/END GENERATED <NAME>` comments. The matching `Attributes:` docstring blocks sit between `<!-- BEGIN/END GENERATED <NAME> DOCS -->` lines, indented one level deeper than the attribute entries. That form is deliberate: griffe reads each marker as a continuation of the previous entry's description, the rendered docs hide it, and `mkdocs build --strict` stays warning-free. A `#`-style marker there would break the strict build.
 

@@ -1,5 +1,7 @@
 # SPDX-FileCopyrightText: 2025 GFZ Helmholtz Centre for Geosciences
+# SPDX-FileCopyrightText: 2026 GFZ Helmholtz Centre for Geosciences
 # SPDX-FileContributor: Bernhard Haas
+# SPDX-FileContributor: Sahil Jhawar
 #
 # SPDX-License-Identifier: Apache-2.0
 
@@ -8,17 +10,20 @@ from __future__ import annotations
 import json
 import logging
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, cast  # noqa: UP035
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 from numpy.typing import DTypeLike, NDArray
 
 from el_paso import Variable
+from el_paso.processed_data import ensure_author_file_loaded
+from el_paso.source_metadata import read_global_attributes
 from el_paso.utils import enforce_utc_timezone, fill_str_template_with_time, get_file_by_version
+from el_paso.variable import SourceFileInfo
 
 if TYPE_CHECKING:
     from astropy import units as u
@@ -74,6 +79,40 @@ class ExtractionInfo:
     np_dtype: DTypeLike | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class GlobalAttributeInfo:
+    """Names a global (file-level) attribute of the source files to carry into the processed files.
+
+    Global attributes are only read when requested. Run ``el-paso inspect <file|url> --metadata`` to see
+    which attributes a source file has. Reading is supported for CDF, netCDF and HDF5 files. For other
+    formats (e.g. ASCII or JSON), which hold no global attributes, set ``value`` to give the attribute
+    by hand.
+
+    Attributes:
+        name:
+            Name of the global attribute in the source file.
+
+        result_key:
+            Key under which the attribute is stored in the processed files.
+
+            If ``None``, ``name`` is used as the key.
+
+        value:
+            Value of the attribute, set by hand. If given, the attribute is not read from the
+            source files and this value is used for every source file. If ``None`` (default), the
+            attribute is read from each source file.
+    """
+
+    name: str
+    result_key: str | None = None
+    value: Any = None
+
+    @property
+    def key(self) -> str:
+        """The key under which the attribute is stored in the processed files."""
+        return self.name if self.result_key is None else self.result_key
+
+
 DataModifierType = Callable[
     [dict[str | int, NDArray[np.generic]], Iterable[ExtractionInfo]], dict[str | int, NDArray[np.generic]]
 ]
@@ -89,6 +128,7 @@ def extract_variables_from_files(
     pd_read_csv_kwargs: dict[str, Any] | None = None,
     custom_extractors: dict[str, Callable] | None = None,
     data_modifier: DataModifierType | None = None,
+    global_attribute_infos: Iterable[GlobalAttributeInfo] | None = None,
 ) -> dict[str, Variable]:
     """Extract variable data from files with any file format.
 
@@ -105,6 +145,8 @@ def extract_variables_from_files(
         pd_read_csv_kwargs (dict[str, Any], optional): Additional keyword arguments to pass to pandas.read_csv.
         custom_extractors (dict[str, Callable], optional): A dictionary mapping file suffixes to custom extractor functions.
         data_modifier (Callable, optional): A callable to modify data of single files before data concatination.
+        global_attribute_infos (Iterable[GlobalAttributeInfo], optional): Global attributes of the source files to carry
+            into the processed files. None are read by default.
 
     Returns:
         dict[str, Variable]: A dictionary mapping result keys to extracted Variable objects.
@@ -113,6 +155,8 @@ def extract_variables_from_files(
         ValueError: If no files are found for extraction.
 
     """  # noqa: E501
+    ensure_author_file_loaded()
+
     logger.info("Extracting variables ...")
 
     if pd_read_csv_kwargs is None:
@@ -128,7 +172,7 @@ def extract_variables_from_files(
 
     data_path = Path(data_path)
 
-    files_list, _ = _construct_file_list(start_time, end_time, file_cadence, data_path / file_name_stem)
+    files_list, file_intervals = _construct_file_list(start_time, end_time, file_cadence, data_path / file_name_stem)
 
     if len(files_list) == 0:
         msg = f"No file found to extract variables! Search at: {data_path / file_name_stem}"
@@ -138,6 +182,8 @@ def extract_variables_from_files(
     variable_data = _extract_data_from_files(
         files_list, extraction_infos, pd_read_csv_kwargs, custom_extractors, data_modifier
     )
+
+    source_file_info = _get_source_file_info(files_list, file_intervals, global_attribute_infos)
 
     # create variables based on the extraction_infos
     variables: dict[str, Variable] = {}
@@ -152,10 +198,40 @@ def extract_variables_from_files(
                 raise ValueError(msg)
         else:
             dict_key = info.result_key
-        variables[dict_key] = Variable(original_unit=info.unit, data=variable_data[info.name_or_column])
-        variables[dict_key].metadata.source_files = [path.name for path in files_list]
+        variables[dict_key] = Variable(
+            original_unit=info.unit,
+            data=variable_data[info.name_or_column],
+            source_files=[path.name for path in files_list],
+            source_file_info=source_file_info,
+        )
 
     return variables
+
+
+def _get_source_file_info(
+    files_list: list[Path],
+    file_intervals: list[TimeInterval],
+    global_attribute_infos: Iterable[GlobalAttributeInfo] | None,
+) -> dict[str, SourceFileInfo]:
+    """Collects the covered time interval and the requested global attributes of each source file."""
+    attribute_infos = tuple(global_attribute_infos or ())
+
+    source_file_info: dict[str, SourceFileInfo] = {}
+    manual = {info.name: info.value for info in attribute_infos if info.value is not None}
+    names_to_read = [info.name for info in attribute_infos if info.value is None]
+
+    for path, (interval_start, interval_end) in zip(files_list, file_intervals, strict=True):
+        found = {**read_global_attributes(path, names_to_read), **manual}
+
+        attributes = {info.key: found[info.name] for info in attribute_infos if info.name in found}
+
+        source_file_info[path.name] = SourceFileInfo(
+            start=enforce_utc_timezone(interval_start).timestamp(),
+            end=enforce_utc_timezone(interval_end).timestamp(),
+            attributes=attributes,
+        )
+
+    return source_file_info
 
 
 def _construct_file_list(

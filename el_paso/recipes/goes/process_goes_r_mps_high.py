@@ -243,6 +243,7 @@ def process_goes_r_mps_high(
         data=np.stack([-b_brf[:, 2], b_brf[:, 1], b_brf[:, 0]], axis=1),
         original_unit=u.nT,
         source_files=magn_vars["b_brf"].metadata.source_files,
+        source_file_info=magn_vars["b_brf"].metadata.source_file_info,
     )
     b_tele_aligned_var.metadata.add_processing_note("Rotated from magn b_brf into the MPS-HI telescope frame.")
 
@@ -310,7 +311,12 @@ def process_goes_r_mps_high(
 
     # observed magnetic field
     B_total_obs = np.linalg.norm(magn_vars["b_brf"].get_data(u.nT), axis=1, ord=2)
-    B_total_obs_var = ep.Variable(u.nT, B_total_obs, source_files=magn_vars["b_brf"].metadata.source_files)
+    B_total_obs_var = ep.Variable(
+        u.nT,
+        B_total_obs,
+        source_files=magn_vars["b_brf"].metadata.source_files,
+        source_file_info=magn_vars["b_brf"].metadata.source_file_info,
+    )
     B_total_obs_var.metadata.add_processing_note("Derived from magn b_brf variable.")
 
     inv_mu_obs_var = ep.processing.compute_invariant_mu(

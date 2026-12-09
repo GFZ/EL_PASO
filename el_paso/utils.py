@@ -1,4 +1,5 @@
 # SPDX-FileCopyrightText: 2025 GFZ Helmholtz Centre for Geosciences
+# SPDX-FileCopyrightText: 2026 GFZ Helmholtz Centre for Geosciences
 # SPDX-FileContributor: Bernhard Haas
 # SPDX-FileContributor: Sahil Jhawar
 #
@@ -22,6 +23,12 @@ import numpy as np
 from packaging import version as version_pkg
 
 import el_paso as ep
+from el_paso.source_metadata import (
+    flatten_global_metadata,
+    global_metadata_to_mat_struct,
+    mat_struct_to_flat_global_metadata,
+    normalize_attribute_value,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -379,6 +386,7 @@ def load_h5_data(file_path: Path) -> dict[StandardName, Any]:
 
     with h5py.File(file_path, "r") as file:
         _recursively_load_datasets(file)
+        loaded_data["global_metadata"] = _read_flat_global_metadata(dict(file.attrs))
 
     return loaded_data
 
@@ -430,6 +438,9 @@ def load_netcdf_data(file_path: Path, target_var_names: list[str] | None = None)
 
     with nC.Dataset(file_path, "r", format="NETCDF4") as file:
         _recursively_load(file)
+        loaded_data["global_metadata"] = _read_flat_global_metadata(
+            {key: file.getncattr(key) for key in file.ncattrs()}
+        )
 
     return loaded_data
 
@@ -464,6 +475,9 @@ def load_netcdf_data_lazy(file_path: Path) -> dict[StandardName, Any]:
     loaded_data: dict[StandardName, Any] = {"metadata": {}}
     grouped_datasets = xr.open_groups(file_path)
     loaded_data["__open_resources__"] = list(grouped_datasets.values())  # ty:ignore[invalid-assignment]
+
+    if "/" in grouped_datasets:
+        loaded_data["global_metadata"] = _read_flat_global_metadata(dict(grouped_datasets["/"].attrs))
 
     for group_path, ds in grouped_datasets.items():
         prefix = f"{group_path}/" if group_path != "/" else ""
@@ -522,6 +536,8 @@ def load_cdf_data(file_path: Path) -> dict[StandardName, Any]:
                 loaded_data["metadata"][variable_name] = cdf_file.varattsget(variable_name)
             except Exception:  # noqa: BLE001
                 loaded_data["metadata"][variable_name] = {}
+
+        loaded_data["global_metadata"] = _read_flat_global_metadata(dict(cdf_file.globalattsget()))
     finally:
         close = getattr(cdf_file, "close", None)
         if close is not None:
@@ -552,6 +568,9 @@ def load_mat_data(file_path: Path) -> dict[StandardName, Any]:
         loaded = loadmat(str(file_path), simplify_cells=True)  # pre-7.3 files, via scipy
 
     data: dict[StandardName, Any] = {key: value for key, value in loaded.items() if not key.startswith("__")}
+
+    if isinstance(data.get("global_metadata"), dict):
+        data["global_metadata"] = mat_struct_to_flat_global_metadata(data["global_metadata"])
 
     if "metadata" in data and isinstance(data["metadata"], dict):
         for var_key, attrs in data["metadata"].items():
@@ -617,7 +636,7 @@ def write_mat_file(file_path: Path, data_dict: DataDict, data_standard: DataStan
     mat_metadata: dict[str, Any] = {}
 
     for internal_name, value in data_dict.items():
-        if internal_name == "metadata":
+        if internal_name in ("metadata", "global_metadata"):
             continue
 
         path = data_standard.get_standard_name(internal_name)
@@ -645,6 +664,10 @@ def write_mat_file(file_path: Path, data_dict: DataDict, data_standard: DataStan
     if mat_metadata:
         mat_dict["metadata"] = mat_metadata
 
+    global_metadata = data_dict.get("global_metadata")
+    if global_metadata:
+        mat_dict["global_metadata"] = global_metadata_to_mat_struct(global_metadata)
+
     savemat(str(file_path), mat_dict)
 
 
@@ -666,7 +689,7 @@ def write_h5_file(file_path: Path, data_dict: SavedDataDict, data_standard: Data
 
     with h5py.File(file_path, "w") as file:
         for internal_name, value in data_dict.items():
-            if internal_name == "metadata":
+            if internal_name in ("metadata", "global_metadata"):
                 continue
             path = data_standard.get_standard_name(internal_name)
 
@@ -699,6 +722,10 @@ def write_h5_file(file_path: Path, data_dict: SavedDataDict, data_standard: Data
                     continue
                 data_set.attrs[key] = metadata
 
+        global_metadata = data_dict.get("global_metadata")
+        if global_metadata:
+            write_h5_global_metadata(file, global_metadata)
+
 
 def _write_data_to_netcdf_file(file: nC.Dataset | nC.Group, data_dict: DataDict, data_standard: DataStandard) -> None:
     """Write variables to a NetCDF file or group.
@@ -713,7 +740,7 @@ def _write_data_to_netcdf_file(file: nC.Dataset | nC.Group, data_dict: DataDict,
             standard (canonical) name and dimension names.
     """
     for internal_name, value in data_dict.items():
-        if internal_name == "metadata":
+        if internal_name in ("metadata", "global_metadata"):
             continue
 
         value_array = np.asarray(value)
@@ -733,7 +760,7 @@ def _write_data_to_netcdf_file(file: nC.Dataset | nC.Group, data_dict: DataDict,
             else:
                 curr_hierarchy = curr_hierarchy.groups[group]
 
-        available_keys = {key for key in data_dict if key != "metadata"}
+        available_keys = {key for key in data_dict if key not in ("metadata", "global_metadata")}
         dimensions = data_standard.get_resolved_dependencies(internal_name, available_keys)
         data_set = cast(
             "nC.Variable[Any]",
@@ -811,6 +838,10 @@ def write_netcdf_file(file_path: Path, data_dict: DataDict, data_standard: DataS
 
         _write_data_to_netcdf_file(file, data_dict, data_standard)
 
+        global_metadata = data_dict.get("global_metadata")
+        if global_metadata:
+            file.setncatts(global_metadata_to_netcdf_attrs(global_metadata))
+
 
 def _calculate_dimensions(data_dict: DataDict, data_standard: DataStandard) -> dict[str, int]:
     """Calculate NetCDF dimension sizes from the data dictionary.
@@ -828,10 +859,10 @@ def _calculate_dimensions(data_dict: DataDict, data_standard: DataStandard) -> d
     unique_dims = {}
 
     for internal_name in data_dict:
-        if internal_name == "metadata":
+        if internal_name in ("metadata", "global_metadata"):
             continue
 
-        available_keys = {key for key in data_dict if key != "metadata"}
+        available_keys = {key for key in data_dict if key not in ("metadata", "global_metadata")}
         dim_names = data_standard.get_resolved_dependencies(internal_name, available_keys)
 
         for dim_name in dim_names:
@@ -905,7 +936,7 @@ def write_cdf_file(file_path: Path, data_dict: DataDict, data_standard: DataStan
         cdf_file = cdflib.cdfwrite.CDF(str(file_path), delete=True)
         try:
             for internal_name, var_data in data_dict.items():
-                if internal_name == "metadata":
+                if internal_name in ("metadata", "global_metadata"):
                     continue
 
                 if getattr(var_data, "size", 0) == 0:
@@ -980,12 +1011,68 @@ def write_cdf_file(file_path: Path, data_dict: DataDict, data_standard: DataStan
                 var_attrs["Compress"] = 6
 
                 cdf_file.write_var(var_spec, var_attrs=var_attrs, var_data=var_data_array)
+
+            global_metadata = data_dict.get("global_metadata")
+            if global_metadata:
+                cdf_file.write_globalattrs(global_metadata_to_cdf_attrs(global_metadata))
         finally:
             cdf_file.close()
     except Exception as e:
         msg = f"Failed to write CDF file {file_path}: {e}"
         logger.exception(msg)
         raise RuntimeError(msg) from e
+
+
+def global_metadata_to_cdf_attrs(global_metadata: dict[str, Any]) -> dict[str, dict[int, Any]]:
+    """Converts global metadata to cdflib's global attribute layout, lists becoming multi-entry attributes.
+
+    Args:
+        global_metadata (dict[str, Any]): The (nested) global metadata of a processed file.
+
+    Returns:
+        dict[str, dict[int, Any]]: The attributes, ready for ``cdflib.cdfwrite.CDF.write_globalattrs``.
+    """
+    cdf_attrs: dict[str, dict[int, Any]] = {}
+    for key, value in flatten_global_metadata(global_metadata).items():
+        entries = value if isinstance(value, list) else [value]
+        entries = [entry for entry in entries if not _is_empty_cdf_attribute(entry)]
+        if entries:
+            cdf_attrs[key] = dict(enumerate(entries))
+    return cdf_attrs
+
+
+def global_metadata_to_netcdf_attrs(global_metadata: dict[str, Any]) -> dict[str, Any]:
+    """Converts global metadata to netCDF global attributes, joining lists of str with ``", "``.
+
+    Args:
+        global_metadata (dict[str, Any]): The (nested) global metadata of a processed file.
+
+    Returns:
+        dict[str, Any]: The attributes, ready for ``netCDF4.Dataset.setncatts``.
+    """
+    return {
+        key: ", ".join(value) if isinstance(value, list) else value
+        for key, value in flatten_global_metadata(global_metadata).items()
+    }
+
+
+def write_h5_global_metadata(file: h5py.File, global_metadata: dict[str, Any]) -> None:
+    """Writes global metadata as attributes of an open HDF5 file.
+
+    Args:
+        file (h5py.File): The HDF5 file, opened for writing.
+        global_metadata (dict[str, Any]): The (nested) global metadata of a processed file.
+    """
+    import h5py  # noqa: PLC0415
+
+    for key, value in flatten_global_metadata(global_metadata).items():
+        # h5py cannot store NumPy unicode arrays, so lists of str get its variable-length str type
+        file.attrs[key] = np.array(value, dtype=h5py.string_dtype()) if isinstance(value, list) else value
+
+
+def _read_flat_global_metadata(attributes: dict[str, Any]) -> dict[str, Any]:
+    """Reads file-level attributes written by EL-PASO back into flat, plain-Python global metadata."""
+    return {str(key): normalize_attribute_value(value) for key, value in attributes.items()}
 
 
 def get_year_month_folder(interval_start: datetime) -> Path:

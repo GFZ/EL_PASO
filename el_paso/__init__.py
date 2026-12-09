@@ -20,8 +20,7 @@ IRBEM_SYSAXIS_MAG = 6
 IRBEM_SYSAXIS_SPH = 7  # (geo in spherical)
 
 # package wide variables
-_release_mode: bool = False
-_release_msg: str = ""
+_processed_data: dict[str, str | list[str]] | None = None  # None: not loaded yet
 exit_after_download: bool = False
 skip_download: bool = False
 
@@ -67,11 +66,11 @@ __getattr__, _lazy_dir, _lazy_all = lazy.attach(
         ],
         "download": ["download", "exit_if_download_only"],
         "download_omm": ["download_omm"],
-        "extract_variables_from_files": ["ExtractionInfo", "extract_variables_from_files"],
+        "extract_variables_from_files": ["ExtractionInfo", "GlobalAttributeInfo", "extract_variables_from_files"],
         "load_indices_solar_wind_parameters": ["load_indices_solar_wind_parameters"],
         "logger": ["setup_logging"],
+        "processed_data": ["get_processed_data", "load_author_file", "set_processed_data"],
         "processing": ["TimeBinMethod"],
-        "release_mode": ["activate_release_mode", "get_release_msg", "is_in_release_mode"],
         "save": ["save"],
         "saving_strategy": ["SavingStrategy"],
         "variable": ["Variable"],
@@ -119,11 +118,11 @@ if TYPE_CHECKING:
     )
     from el_paso.download import download, exit_if_download_only
     from el_paso.download_omm import download_omm
-    from el_paso.extract_variables_from_files import ExtractionInfo, extract_variables_from_files
+    from el_paso.extract_variables_from_files import ExtractionInfo, GlobalAttributeInfo, extract_variables_from_files
     from el_paso.load_indices_solar_wind_parameters import load_indices_solar_wind_parameters
     from el_paso.logger import setup_logging
+    from el_paso.processed_data import get_processed_data, load_author_file, set_processed_data
     from el_paso.processing import TimeBinMethod
-    from el_paso.release_mode import activate_release_mode, get_release_msg, is_in_release_mode
     from el_paso.save import save
     from el_paso.saving_strategy import SavingStrategy
     from el_paso.variable import Variable
@@ -135,12 +134,12 @@ if TYPE_CHECKING:
         "ExtractionInfo",
         "GFZDataSet",
         "GFZMetaData",
+        "GlobalAttributeInfo",
         "PRBEMDataSet",
         "PRBEMMetaData",
         "SavingStrategy",
         "TimeBinMethod",
         "Variable",
-        "activate_release_mode",
         "build_recipe_command",
         "cli",
         "data_standards",
@@ -149,8 +148,8 @@ if TYPE_CHECKING:
         "download_omm",
         "exit_if_download_only",
         "extract_variables_from_files",
-        "get_release_msg",
-        "is_in_release_mode",
+        "get_processed_data",
+        "load_author_file",
         "load_indices_solar_wind_parameters",
         "logger",
         "physics",
@@ -160,6 +159,7 @@ if TYPE_CHECKING:
         "satellite_availability",
         "save",
         "saving_strategies",
+        "set_processed_data",
         "setup_logging",
         "typing",
         "units",
