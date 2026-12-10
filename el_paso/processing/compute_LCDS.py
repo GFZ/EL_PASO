@@ -34,7 +34,10 @@ def compute_LCDS(
         pa_eq_var (ep.Variable): The variable containing the equatorial pitch angles, one row
                                  per time step.
         mag_field (MagneticFieldLiteral): The magnetic field model to use (e.g. "T89", "TS04").
-        irbem_options (irbem.IrbemOptions): The IRBEM-LIB options of the calculation.
+        irbem_options (irbem.IrbemOptions): The IRBEM-LIB options of the calculation. With
+            `keep_bifurcated=True`, drift shells with a drift orbit bifurcation, and search
+            positions whose field line has more than one |B| minimum, count as closed if they
+            are otherwise; by default they count as open.
         indices_solar_wind (dict[str, ep.Variable] | None): Geomagnetic indices and solar wind
             parameters used to build the model inputs. Defaults to None, in which case they are
             loaded automatically.

@@ -58,6 +58,7 @@ def process_lcds(
     skip_existing: bool = True,
     save_indices_sw: bool = False,
     append: bool = False,
+    keep_bifurcated: bool = False,
 ) -> None:
     """Compute the Last Closed Drift Shell (LCDS) over a time range and save it to disk.
 
@@ -92,6 +93,10 @@ def process_lcds(
             independent of this recipe's own output. Defaults to False.
         append (bool): If True, append to existing output files instead of overwriting them.
             Defaults to False.
+        keep_bifurcated (bool): If True, drift shells with a drift orbit bifurcation count as
+            closed if they are otherwise, with the L* of a particle that samples every branch,
+            and the search continues through field lines with more than one |B| minimum.
+            If False, both count as open. Defaults to False.
     """
     del satellite, raw_data_path, skip_existing
 
@@ -114,7 +119,7 @@ def process_lcds(
         mag_field,
         # 1e-2 keeps the search fast. In strong storms the LCDS can come out a few 0.1 too high;
         # 1e-4 is closer there, but several times slower.
-        irbem.IrbemOptions(lstar_tolerance=1e-2),
+        irbem.IrbemOptions(lstar_tolerance=1e-2, keep_bifurcated=keep_bifurcated),
         num_cores=num_cores,
         search_params=search_params,
     )
