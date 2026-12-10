@@ -17,6 +17,7 @@ from astropy import units as u
 from irbem import Coords
 
 import el_paso as ep
+from el_paso.recipes import _global_attributes as global_attributes
 from el_paso.recipes.arase.get_arase_orbit_variables import get_arase_orbit_level_2_variables
 from el_paso.recipes.solar_wind_indices.process_solar_wind_indices import process_solar_wind_indices
 
@@ -138,6 +139,7 @@ def process_arase_pwe_density(
         data_path=raw_data_path,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=global_attributes.ERG_UPPER_CASE,
     )
 
     time_bin_methods = {

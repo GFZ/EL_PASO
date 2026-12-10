@@ -16,6 +16,7 @@ from astropy import units as u
 from dotenv import load_dotenv
 
 import el_paso as ep
+from el_paso.recipes import _global_attributes as global_attributes
 from el_paso.recipes.solar_wind_indices.process_solar_wind_indices import process_solar_wind_indices
 from el_paso.utils import timed_function
 
@@ -206,6 +207,7 @@ def process_ept_proton_fluxes(
         data_path=data_path_stem,
         file_name_stem=rename_file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=global_attributes.PROBAV_EPT_ASCII,
         pd_read_csv_kwargs={"sep": r"\s+", "header": 24},
     )
 

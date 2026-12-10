@@ -12,6 +12,7 @@ import numpy as np
 from astropy import units as u
 
 import el_paso as ep
+from el_paso.recipes import _global_attributes as global_attributes
 from el_paso.recipes.rbsp import RBSPSatellite
 from el_paso.recipes.rbsp._emfisis_magnetometer import (
     download_emfisis_magnetometer,
@@ -267,6 +268,7 @@ def _get_wfr_data(
         data_path=raw_data_path,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=global_attributes.ISTP_WITH_RULES_OF_USE,
     )
 
     freq = variables["freq"].get_data()
@@ -297,6 +299,7 @@ def _get_wna_data(
         data_path=raw_data_path,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=global_attributes.ISTP_WITH_RULES_OF_USE,
     )
 
 

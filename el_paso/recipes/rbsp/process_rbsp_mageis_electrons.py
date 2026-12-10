@@ -19,6 +19,7 @@ from irbem import IrbemOptions
 from numpy.typing import NDArray
 
 import el_paso as ep
+from el_paso.recipes import _global_attributes as global_attributes
 from el_paso.recipes.rbsp import RBSPSatellite
 from el_paso.recipes.rbsp._emfisis_magnetometer import compute_observed_B_variables, download_emfisis_magnetometer
 from el_paso.recipes.solar_wind_indices.process_solar_wind_indices import process_solar_wind_indices
@@ -182,6 +183,7 @@ def process_rbsp_mageis_electrons(
         data_path=raw_data_path,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=global_attributes.ISTP_WITH_RULES_OF_USE,
         data_modifier=_mageis_data_modifier,
     )
 

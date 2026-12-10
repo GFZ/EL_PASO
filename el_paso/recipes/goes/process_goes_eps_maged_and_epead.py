@@ -15,6 +15,7 @@ from astropy import units as u
 from numpy.typing import NDArray
 
 import el_paso as ep
+from el_paso.recipes import _global_attributes as global_attributes
 from el_paso.recipes.goes import GOESNOPSatellite
 from el_paso.recipes.solar_wind_indices.process_solar_wind_indices import process_solar_wind_indices
 
@@ -410,6 +411,7 @@ def _get_and_prepare_eps_maged_variables(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos_maged,
+        global_attribute_infos=global_attributes.NOAA_NGDC_CDF,
     )
 
     maged_vars["FEDU"] = _remove_bad_points(maged_vars["FEDU"], maged_vars["qual_flag"], "MAGED FEDU")
@@ -474,6 +476,7 @@ def _get_and_prepare_epead_variables(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos_epead,
+        global_attribute_infos=global_attributes.NOAA_NGDC_CDF,
     )
 
     # apply epead quality flags
