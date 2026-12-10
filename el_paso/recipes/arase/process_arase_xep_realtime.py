@@ -11,9 +11,9 @@ import logging
 import os
 import sys
 import typing
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, cast
 
 import numpy as np
 from astropy import units as u
@@ -89,8 +89,8 @@ def process_arase_xep_real_time(
     """Process Arase XEP real-time electron flux data and save derived products.
 
     Downloads (unless `download` is False) and extracts the daily Arase real-time XEP
-    omnidirectional flux (FEDO) text files and the real-time orbit position text files for the
-    requested time range, converts the orbit position from SM to GEO coordinates, time-bins the
+    omnidirectional flux (FEDO) text files and the public predicted orbit (``orb/pre``) Level 2 CDF
+    files for the requested time range, converts the orbit position from SM to GEO coordinates, time-bins the
     flux and position variables onto a common cadence, computes magnetic-field-related
     quantities (B_Calc, B_Eq, MLT, R_Eq, Alpha_Eq, L_star, L_m, InvMu, InvK) for `mag_field` via
     IRBEM, constructs a pitch-angle distribution (FEDU) from the omnidirectional flux, applies a
@@ -107,10 +107,10 @@ def process_arase_xep_real_time(
         processed_data_path (str | Path): Base directory where the processed output data is saved.
         bin_cadence (timedelta): Time binning cadence applied to the flux and position variables.
         num_cores (int): Number of CPU cores used for the IRBEM magnetic field computations.
-        erg_user (str | None): Username for the ERG data server. If None, it is read
-            from the ``ERG_USER`` environment variable.
-        erg_password (str | None): Password for the ERG data server. If None, it is
-            read from the ``ERG_PASSWORD`` environment variable.
+        erg_user (str | None): Username for the ERG data server, only needed for the XEP files. If None,
+            it is read from the ``ERG_USER`` environment variable.
+        erg_password (str | None): Password for the ERG data server, only needed for the XEP files. If None,
+            it is read from the ``ERG_PASSWORD`` environment variable.
         save_strategy (Literal["gfz", "netcdf"]): Which saving strategy/strategies
             to use for writing the processed data.
         download (bool): Whether to download the raw data files before processing.
@@ -125,52 +125,62 @@ def process_arase_xep_real_time(
             Defaults to True.
 
     Raises:
-        ValueError: If `erg_user` is not provided and the ``ERG_USER`` environment variable is
-                not set, or if `erg_password` is not provided and the ``ERG_PASSWORD``
-                environment variable is not set.
+        ValueError: If `do_xep_extraction` is True and `erg_user` is not provided and the ``ERG_USER``
+                environment variable is not set, or if `erg_password` is not provided and the
+                ``ERG_PASSWORD`` environment variable is not set.
     """
     del satellite
 
     logging.basicConfig(stream=sys.stdout, level=logging.INFO)
 
-    if erg_user is None:
-        erg_user = os.environ.get("ERG_USER")
-    if erg_password is None:
-        erg_password = os.environ.get("ERG_PASSWORD")
+    if do_xep_extraction:
+        # only the real-time XEP files are access restricted, the orbit CDF files are public
+        if erg_user is None:
+            erg_user = os.environ.get("ERG_USER")
+        if erg_password is None:
+            erg_password = os.environ.get("ERG_PASSWORD")
 
-    if erg_user is None:
-        msg = "ERG_USER not found! Either load it from environment variables or pass it as an argument."
-        raise ValueError(msg)
+        if erg_user is None:
+            msg = "ERG_USER not found! Either load it from environment variables or pass it as an argument."
+            raise ValueError(msg)
 
-    if erg_password is None:
-        msg = "ERG_PASSWORD not found! Either load it from environment variables or pass it as an argument."
-        raise ValueError(msg)
+        if erg_password is None:
+            msg = "ERG_PASSWORD not found! Either load it from environment variables or pass it as an argument."
+            raise ValueError(msg)
 
     data_path_stem = f"{raw_data_path}/ARASE/YYYY/MM/"
     base_url = "https://ergsc.isee.nagoya-u.ac.jp/data/ergsc/satellite/erg/swx/"
+    orb_url = "https://ergsc.isee.nagoya-u.ac.jp/data/ergsc/satellite/erg/orb/pre/YYYY/"
+    orb_filename = "erg_orb_pre_l2_YYYYMMDD_v.{2}.cdf"
+
+    if download and do_xep_extraction:
+        ep.download(
+            start_time,
+            end_time,
+            save_path=data_path_stem,
+            file_cadence="daily",
+            download_url=base_url + "xep/l2/",
+            authentication_info=(cast("str", erg_user), cast("str", erg_password)),
+            file_name_stem="erg_real_xep_YYYYMMDD_v002.txt",
+            skip_existing=skip_existing,
+        )
 
     if download:
-        products = [("orb/", "erg_orb_pre_l2_YYYYMMDD_v01.txt")]
-        if do_xep_extraction:
-            products.insert(0, ("xep/l2/", "erg_real_xep_YYYYMMDD_v002.txt"))
-
-        for url_suffix, file_name_stem in products:
-            ep.download(
-                start_time,
-                end_time,
-                save_path=data_path_stem,
-                file_cadence="daily",
-                download_url=base_url + url_suffix,
-                authentication_info=(erg_user, erg_password),
-                file_name_stem=file_name_stem,
-                skip_existing=skip_existing,
-            )
+        ep.download(
+            start_time,
+            end_time,
+            save_path=data_path_stem,
+            file_cadence="daily",
+            download_url=orb_url,
+            file_name_stem=orb_filename,
+            skip_existing=skip_existing,
+        )
 
     ep.exit_if_download_only()
 
     if do_xep_extraction:
         xep_variables = _get_xep_variables(raw_data_path, start_time, end_time)
-    orb_variables = _get_orb_variables(raw_data_path, start_time, end_time)
+    orb_variables = _get_orb_variables(raw_data_path, start_time, end_time, orb_filename)
 
     time_bin_methods_xep = {
         "FEDO": ep.TimeBinMethod.NanMedian,
@@ -380,47 +390,36 @@ def _get_orb_variables(
     raw_data_path: str | Path,
     start_time: datetime,
     end_time: datetime,
+    orb_file_stem: str,
 ) -> dict[str, ep.Variable]:
     data_path_stem = f"{raw_data_path}/ARASE/YYYY/MM/"
-    file_name_stem = "erg_orb_pre_l2_YYYYMMDD_v01.txt"
 
     extraction_infos = [
-        ep.ExtractionInfo(name_or_column="time", unit=u.dimensionless_unscaled, result_key="Epoch"),
-        ep.ExtractionInfo(name_or_column="sm_x", unit=ep.units.RE, result_key="sm_x"),
-        ep.ExtractionInfo(name_or_column="sm_y", unit=ep.units.RE, result_key="sm_y"),
-        ep.ExtractionInfo(name_or_column="sm_z", unit=ep.units.RE, result_key="sm_z"),
+        ep.ExtractionInfo(name_or_column="epoch", unit=ep.units.tt2000, result_key="Epoch"),
+        ep.ExtractionInfo(name_or_column="pos_sm", unit=ep.units.RE, result_key="pos_sm"),
     ]
 
     orb_variables = ep.extract_variables_from_files(
         extraction_infos=extraction_infos,
         data_path=data_path_stem,
-        file_name_stem=file_name_stem,
+        file_name_stem=orb_file_stem,
         start_time=start_time,
         end_time=end_time,
         file_cadence="daily",
     )
 
-    datetimes = ep.processing.convert_string_to_datetime(orb_variables["Epoch"])
-    orb_variables["Epoch"].set_data(np.asarray([t.timestamp() for t in datetimes]), unit=ep.units.posixtime)
+    datetimes = [
+        datetime.fromtimestamp(t, tz=timezone.utc) for t in orb_variables["Epoch"].get_data(ep.units.posixtime)
+    ]
 
     # convert SM to GEO
-    xsm_arr = np.stack(
-        (
-            orb_variables["sm_x"].get_data(),
-            orb_variables["sm_y"].get_data(),
-            orb_variables["sm_z"].get_data(),
-        )
-    ).T.astype(np.float64)
+    xsm_arr = orb_variables["pos_sm"].get_data(ep.units.RE).astype(np.float64)
 
-    model_coord = irbem.Coords()
-
-    xgeo_arr = model_coord.transform(list(datetimes), xsm_arr, ep.IRBEM_SYSAXIS_SM, ep.IRBEM_SYSAXIS_GEO)
+    xgeo_arr = irbem.Coords().transform(datetimes, xsm_arr, ep.IRBEM_SYSAXIS_SM, ep.IRBEM_SYSAXIS_GEO)
     orb_variables["xGEO"] = ep.Variable(data=xgeo_arr, original_unit=ep.units.RE)
 
     # delete unused variables
-    del orb_variables["sm_x"]
-    del orb_variables["sm_y"]
-    del orb_variables["sm_z"]
+    del orb_variables["pos_sm"]
 
     return orb_variables
 
