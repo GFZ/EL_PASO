@@ -14,6 +14,7 @@ import numpy as np
 from astropy import units as u
 
 import el_paso as ep
+from el_paso.recipes import _global_attributes as global_attributes
 from el_paso.recipes.poes import POESSatellite
 from el_paso.recipes.poes._sem1 import has_sem1_only
 from el_paso.recipes.solar_wind_indices.process_solar_wind_indices import process_solar_wind_indices
@@ -176,6 +177,7 @@ def process_poes_ted_electron(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=global_attributes.NOAA_NGDC_CDF,
     )
 
     variables["FEDU"].apply_thresholds_on_data(lower_threshold=0)
