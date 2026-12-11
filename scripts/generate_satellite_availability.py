@@ -89,6 +89,10 @@ _LANL_GEOGRID_URL = (
 )
 _LANL_GEOGRID_DIR = REPO_ROOT / "el_paso" / "recipes" / "lanl_geogrid"
 _POES_SATELLITES = get_args(POESSatellite)
+# NOAA-14 and earlier carried SEM-1, which SPDF holds as 1-minute MEPED files outside sem2_fluxes-2sec
+_POES_SEM1_SATELLITES = tuple(
+    satellite for satellite in _POES_SATELLITES if satellite.startswith("noaa") and int(satellite[4:]) < 15
+)
 _GPS_SATELLITES = get_args(LANLSatellite)
 
 PRODUCTS: dict[str, Product] = {
@@ -112,6 +116,15 @@ PRODUCTS: dict[str, Product] = {
         satellites=_POES_SATELLITES,
         first_day=date(1998, 1, 1),
         output=REPO_ROOT / "el_paso" / "recipes" / "poes" / "sem2_fluxes_2sec_availability.toml",
+    ),
+    # the older NOAA satellites (SEM-1) have no sem2_fluxes-2sec directory: their year directories
+    # sit directly under the satellite, with 1-minute MEPED files
+    "poes-other": Product(
+        download_url="https://spdf.gsfc.nasa.gov/pub/data/noaa/{satellite}/YYYY/",
+        file_name_stem=r"{satellite}_meped1min_sem_YYYYMMDD_v\d+\.cdf",
+        satellites=_POES_SEM1_SATELLITES,
+        first_day=date(1978, 1, 1),
+        output=REPO_ROOT / "el_paso" / "recipes" / "poes" / "poes_other_availability.toml",
     ),
     # one file per week, named after its Sunday
     "lanl-gps-cxd": Product(

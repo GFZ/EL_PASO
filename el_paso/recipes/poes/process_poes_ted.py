@@ -15,9 +15,10 @@ from astropy import units as u
 
 import el_paso as ep
 from el_paso.recipes.poes import POESSatellite
+from el_paso.recipes.poes._sem1 import has_sem1_only
 from el_paso.recipes.solar_wind_indices.process_solar_wind_indices import process_solar_wind_indices
 
-# Days with SEM-2 fluxes-2sec files per satellite, shared by every POES recipe.
+# Days with SEM-2 fluxes-2sec files per satellite (the SEM-1 satellites have no TED files on SPDF).
 # Regenerate with `python scripts/generate_satellite_availability.py poes-sem2-fluxes-2sec`.
 SATELLITE_AVAILABILITY = Path(__file__).with_name("sem2_fluxes_2sec_availability.toml")
 
@@ -83,6 +84,8 @@ def process_poes_ted_electron(
         end_time (datetime): End of the time interval to process.
         satellite (POESSatellite): The POES/MetOp satellite to process. With "all", only the
             satellites with data in the time range are processed (see `el-paso list-satellites`).
+            Only the SEM-2 satellites (NOAA-15 and later, and MetOp) have TED data on SPDF: for
+            NOAA-14 and earlier (SEM-1), the recipe raises a `ValueError`.
         mag_field (MagneticFieldLiteral): Magnetic field model used for the derived quantities.
         raw_data_path (str | Path): Directory where the raw downloaded data files are stored.
         processed_data_path (str | Path): Directory where the processed output files are saved.
@@ -100,6 +103,12 @@ def process_poes_ted_electron(
         append (bool): If True, append to existing output files instead of overwriting them.
             Defaults to False.
     """
+    if has_sem1_only(satellite):
+        msg = (
+            f"{satellite} carried SEM-1: SPDF has no TED data for it, only SEM-2 satellites (NOAA-15 and later, MetOp)."
+        )
+        raise ValueError(msg)
+
     data_path_stem = f"{raw_data_path}/POES/{satellite}/YYYY/MM/"
     url = f"https://spdf.gsfc.nasa.gov/pub/data/noaa/{satellite}/sem2_fluxes-2sec/YYYY/"
     file_name_stem = satellite + "_poes-sem2_fluxes-2sec_YYYYMMDD_.{3}.cdf"

@@ -96,14 +96,15 @@ time range: it prints the intervals each satellite has data for, without process
 
 ```bash
 $ el-paso list-satellites poes meped
-poes meped: 7 of its 15 satellites have data, listed below
+poes meped: 14 of its 15 satellites have data, listed below
 Satellite  Intervals with data
 metop1     2012-10-03 to 2015-06-08
            2015-06-17 to 2019-01-03
            2019-01-29 to 2026-11-10
+noaa14     1995-01-11 to 2004-12-31
 noaa15     2013-01-01 to 2015-06-08
 ...
-No data in the table: noaa05, noaa06, noaa07, noaa08, noaa10, noaa12, noaa14, noaa17
+No data in the table: noaa17
 ```
 
 A recipe without a table only lists its satellite names.

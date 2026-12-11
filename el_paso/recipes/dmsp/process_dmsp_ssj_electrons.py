@@ -100,7 +100,7 @@ def process_dmsp_ssj_electrons(
     """
     data_path_stem = f"{raw_data_path}/DMSP/{satellite}/YYYY/MM/"
 
-    ssm_url = f"https://cdaweb.gsfc.nasa.gov/pub/data/dmsp/dmsp{satellite}/ssm/magnetometer/YYYY/"
+    ssm_url = f"https://spdf.gsfc.nasa.gov/pub/data/dmsp/dmsp{satellite}/ssm/magnetometer/YYYY/"
 
     ssm_file_name_stem = "dmsp-" + satellite + "_ssm_magnetometer_YYYYMMDD_.{6}.cdf"
 
@@ -114,7 +114,7 @@ def process_dmsp_ssj_electrons(
         skip_existing=skip_existing,
     )
 
-    ssj_url = f"https://cdaweb.gsfc.nasa.gov/pub/data/dmsp/dmsp{satellite}/ssj/precipitating-electrons-ions/YYYY/"
+    ssj_url = f"https://spdf.gsfc.nasa.gov/pub/data/dmsp/dmsp{satellite}/ssj/precipitating-electrons-ions/YYYY/"
 
     ssj_file_name_stem = "dmsp-" + satellite + "_ssj_precipitating-electrons-ions_YYYYMMDD_.{6}.cdf"
 
