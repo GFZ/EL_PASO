@@ -5,7 +5,9 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-from datetime import datetime, timedelta, timezone
+import logging
+import tomllib
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
 
@@ -15,11 +17,62 @@ from astropy import units as u
 
 import el_paso as ep
 from el_paso.recipes.poes import POESSatellite
+from el_paso.recipes.poes._sem1 import has_sem1_only
 from el_paso.recipes.solar_wind_indices.process_solar_wind_indices import process_solar_wind_indices
 
-# Days with SEM-2 fluxes-2sec files per satellite, shared by every POES recipe.
-# Regenerate with `python scripts/generate_satellite_availability.py poes-sem2-fluxes-2sec`.
-SATELLITE_AVAILABILITY = Path(__file__).with_name("sem2_fluxes_2sec_availability.toml")
+logger = logging.getLogger(__name__)
+
+
+def _read_availability(file_name: str) -> dict[str, list[tuple[date, date]]]:
+    """Read the ``[satellites]`` table of an availability TOML file next to this module."""
+    with Path(__file__).with_name(file_name).open("rb") as file:
+        satellites = tomllib.load(file)["satellites"]
+    return {satellite: [(first, last) for first, last in intervals] for satellite, intervals in satellites.items()}
+
+
+# Days with data per satellite: the SEM-2 fluxes-2sec files (NOAA-15 and later, MetOp), and the
+# 1-minute SEM-1 MEPED files of NOAA-14 and earlier, which have no fluxes-2sec directory.
+# Regenerate with `python scripts/generate_satellite_availability.py poes-sem2-fluxes-2sec poes-other`.
+SATELLITE_AVAILABILITY = _read_availability("sem2_fluxes_2sec_availability.toml") | _read_availability(
+    "poes_other_availability.toml"
+)
+
+_SEM1_ELECTRON_ENERGIES = [30, 100, 300] * u.keV
+
+_SEM1_MIN_BIN_CADENCE = timedelta(minutes=1)
+
+
+def _sem2_extraction_infos() -> list[ep.ExtractionInfo]:
+    """Variables of the SEM-2 fluxes-2sec files: electron flux per telescope (0 and 90 degrees) and energy."""
+    return [
+        ep.ExtractionInfo(result_key="Epoch", name_or_column="Epoch", unit=ep.units.tt2000),
+        ep.ExtractionInfo(
+            result_key="Energy", name_or_column="mep_ele_int_energies", unit=u.keV, is_time_dependent=False
+        ),
+        ep.ExtractionInfo(result_key="FEIU", name_or_column="mep_ele_flux", unit=(u.cm**2 * u.s * u.sr) ** (-1)),
+        ep.ExtractionInfo(result_key="PA_local_t0", name_or_column="meped_alpha_0_sat", unit=u.deg),
+        ep.ExtractionInfo(result_key="PA_local_t90", name_or_column="meped_alpha_90_sat", unit=u.deg),
+        ep.ExtractionInfo(result_key="alt", name_or_column="alt", unit=u.km),
+        ep.ExtractionInfo(result_key="lon", name_or_column="lon", unit=u.deg),
+        ep.ExtractionInfo(result_key="lat", name_or_column="lat", unit=u.deg),
+    ]
+
+
+def _sem1_extraction_infos() -> list[ep.ExtractionInfo]:
+    """Variables of the SEM-1 MEPED 1-minute files.
+
+    Only the perpendicular electron flux ``Jperp_e`` (the 83 degree telescope, three integral
+    channels) is a directional flux: the files hold only count rates for the 0 degree telescope.
+    """
+    return [
+        ep.ExtractionInfo(result_key="Epoch", name_or_column="Epoch", unit=ep.units.cdf_epoch),
+        ep.ExtractionInfo(result_key="FEIU", name_or_column="Jperp_e", unit=(u.cm**2 * u.s * u.sr) ** (-1)),
+        ep.ExtractionInfo(result_key="PA_local", name_or_column="pa83", unit=u.deg),
+        ep.ExtractionInfo(result_key="quality", name_or_column="quality", unit=u.dimensionless_unscaled),
+        ep.ExtractionInfo(result_key="alt", name_or_column="altitude", unit=u.km),
+        ep.ExtractionInfo(result_key="lon", name_or_column="longitude", unit=u.deg),
+        ep.ExtractionInfo(result_key="lat", name_or_column="latitude", unit=u.deg),
+    ]
 
 
 def poes_meped_strategy(
@@ -76,11 +129,23 @@ def process_poes_meped_electron(
     coordinates. Magnetic field quantities (B_Calc, B_Eq, MLT_Eq, R_Eq, Alpha_Eq, L_star, L_m)
     are computed and the resulting variables are saved using a daily LEO saving strategy.
 
+    The satellites before NOAA-15 (NOAA-05 to NOAA-14) carried the first generation instrument,
+    SEM-1, and have no "fluxes-2sec" files. For them, the 1-minute MEPED files (`noaa/<satellite>/YYYY/`
+    on SPDF) are used instead, with these differences to the SEM-2 output:
+
+    - Only the perpendicular electron flux (the 83 degree telescope) is a directional flux in these
+      files; the 0 degree telescope only has count rates. The output therefore has a single local
+      pitch angle, and `FEIU` has the shape (time, energy, 1).
+    - The three energy channels are integral (>30, >100 and >300 keV), against the four of SEM-2.
+    - Samples that the files flag as bad (`quality` other than 0) are set to NaN.
+    - The data has a 1 minute resolution, so a `bin_cadence` below 1 minute is raised to 1 minute.
+
     Args:
         start_time (datetime): Start of the time interval to process.
         end_time (datetime): End of the time interval to process.
         satellite (POESSatellite): The POES/MetOp satellite to process. With "all", only the
             satellites with data in the time range are processed (see `el-paso list-satellites`).
+            NOAA-17 has no data on SPDF.
         mag_field (MagneticFieldLiteral): Magnetic field model used for the derived quantities.
         raw_data_path (str | Path): Directory where the raw downloaded data files are stored.
         processed_data_path (str | Path): Directory where the processed output files are saved.
@@ -98,9 +163,14 @@ def process_poes_meped_electron(
         append (bool): If True, append to existing output files instead of overwriting them.
             Defaults to False.
     """
+    sem1 = has_sem1_only(satellite)
     data_path_stem = f"{raw_data_path}/POES/{satellite}/YYYY/MM/"
-    url = f"https://spdf.gsfc.nasa.gov/pub/data/noaa/{satellite}/sem2_fluxes-2sec/YYYY/"
-    file_name_stem = satellite + "_poes-sem2_fluxes-2sec_YYYYMMDD_.{3}.cdf"
+    if sem1:
+        url = f"https://spdf.gsfc.nasa.gov/pub/data/noaa/{satellite}/YYYY/"
+        file_name_stem = satellite + r"_meped1min_sem_YYYYMMDD_v\d+\.cdf"
+    else:
+        url = f"https://spdf.gsfc.nasa.gov/pub/data/noaa/{satellite}/sem2_fluxes-2sec/YYYY/"
+        file_name_stem = satellite + "_poes-sem2_fluxes-2sec_YYYYMMDD_.{3}.cdf"
 
     ep.download(
         start_time,
@@ -114,57 +184,13 @@ def process_poes_meped_electron(
 
     ep.exit_if_download_only()
 
-    extraction_infos = [
-        ep.ExtractionInfo(
-            result_key="Epoch",
-            name_or_column="Epoch",
-            unit=ep.units.tt2000,
-        ),
-        ep.ExtractionInfo(
-            result_key="Energy",
-            name_or_column="mep_ele_int_energies",
-            unit=u.keV,
-            is_time_dependent=False,
-        ),
-        ep.ExtractionInfo(
-            result_key="FEIU",
-            name_or_column="mep_ele_flux",
-            unit=(u.cm**2 * u.s * u.sr) ** (-1),
-        ),
-        ep.ExtractionInfo(
-            result_key="PA_local_t0",
-            name_or_column="meped_alpha_0_sat",
-            unit=u.deg,
-        ),
-        ep.ExtractionInfo(
-            result_key="PA_local_t90",
-            name_or_column="meped_alpha_90_sat",
-            unit=u.deg,
-        ),
-        ep.ExtractionInfo(
-            result_key="alt",
-            name_or_column="alt",
-            unit=u.km,
-        ),
-        ep.ExtractionInfo(
-            result_key="lon",
-            name_or_column="lon",
-            unit=u.deg,
-        ),
-        ep.ExtractionInfo(
-            result_key="lat",
-            name_or_column="lat",
-            unit=u.deg,
-        ),
-    ]
-
     variables = ep.extract_variables_from_files(
         start_time,
         end_time,
         file_cadence="daily",
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
-        extraction_infos=extraction_infos,
+        extraction_infos=_sem1_extraction_infos() if sem1 else _sem2_extraction_infos(),
     )
 
     time_bin_methods = {
@@ -172,26 +198,51 @@ def process_poes_meped_electron(
         "alt": ep.TimeBinMethod.NanMean,
         "lat": ep.TimeBinMethod.NanMean,
         "lon": ep.TimeBinMethod.NanMean,
-        "PA_local_t0": ep.TimeBinMethod.NanMean,
-        "PA_local_t90": ep.TimeBinMethod.NanMean,
         "FEIU": ep.TimeBinMethod.NanMedian,
     }
+
+    if sem1:
+        # the files flag bad detector data with quality != 0
+        good = variables["quality"].get_data() == 0
+        variables["FEIU"].apply_mask(np.broadcast_to(good[:, np.newaxis], variables["FEIU"].get_data().shape))
+        del variables["quality"]
+
+        variables["Energy"] = ep.Variable(
+            data=_SEM1_ELECTRON_ENERGIES.value, original_unit=_SEM1_ELECTRON_ENERGIES.unit
+        )
+        time_bin_methods["PA_local"] = ep.TimeBinMethod.NanMean
+
+        if bin_cadence < _SEM1_MIN_BIN_CADENCE:
+            logger.warning(
+                f"SEM-1 data have a 1 minute resolution, using a bin cadence of 1 minute, not {bin_cadence}."
+            )
+            bin_cadence = _SEM1_MIN_BIN_CADENCE
+    else:
+        time_bin_methods["PA_local_t0"] = ep.TimeBinMethod.NanMean
+        time_bin_methods["PA_local_t90"] = ep.TimeBinMethod.NanMean
 
     binned_time_var = ep.processing.bin_by_time(
         variables["Epoch"], variables, time_bin_methods, bin_cadence, start_time=start_time, end_time=end_time
     )
 
     variables["FEIU"].apply_thresholds_on_data(lower_threshold=0)
-    variables["FEIU"].transpose_data((0, 2, 1))
 
-    # stack pitch angles
-    pa_arr = np.stack((variables["PA_local_t0"].get_data(u.deg), variables["PA_local_t90"].get_data(u.deg))).T.astype(
-        np.float64
-    )
-    variables["PA_local"] = ep.Variable(data=pa_arr, original_unit=u.deg)
+    if sem1:
+        # a single directional flux, at the local pitch angle of the 83 degree telescope: (time, energy, 1 pitch angle)
+        variables["FEIU"].set_data(variables["FEIU"].get_data()[:, :, np.newaxis], "same")
+        pa_arr = variables["PA_local"].get_data(u.deg)[:, np.newaxis].astype(np.float64)
+        variables["PA_local"] = ep.Variable(data=pa_arr, original_unit=u.deg)
+    else:
+        variables["FEIU"].transpose_data((0, 2, 1))
 
-    del variables["PA_local_t0"]
-    del variables["PA_local_t90"]
+        # stack pitch angles
+        pa_arr = np.stack(
+            (variables["PA_local_t0"].get_data(u.deg), variables["PA_local_t90"].get_data(u.deg))
+        ).T.astype(np.float64)
+        variables["PA_local"] = ep.Variable(data=pa_arr, original_unit=u.deg)
+
+        del variables["PA_local_t0"]
+        del variables["PA_local_t90"]
 
     xGDZ_arr = np.stack(
         (variables["alt"].get_data(), variables["lat"].get_data(), variables["lon"].get_data())
