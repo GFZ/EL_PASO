@@ -61,6 +61,14 @@ GOES_R_NETCDF = [
     ep.GlobalAttributeInfo("metadata_link"),
 ]
 
+# GOES-R series orbit (ephemeris) netCDF files, which have no acknowledgment and metadata_link attributes.
+GOES_R_EPHEMERIS_NETCDF = [
+    ep.GlobalAttributeInfo("license"),
+    ep.GlobalAttributeInfo("creator_name"),
+    ep.GlobalAttributeInfo("publisher_name"),
+    ep.GlobalAttributeInfo("institution"),
+]
+
 # ERG Science Center predicted orbit files. Their RULES_OF_USE is "TBD" and PI_NAME is blank, so both are left out.
 ERG_PREDICTED_ORBIT = [
     ep.GlobalAttributeInfo("PI_AFFILIATION", result_key="PI_affiliation"),

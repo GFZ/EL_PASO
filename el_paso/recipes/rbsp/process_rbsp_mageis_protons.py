@@ -200,6 +200,7 @@ def process_rbsp_mageis_protons(
         data_path=raw_data_path,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos_geo,
+        global_attribute_infos=global_attributes.ISTP_WITH_RULES_OF_USE,
     )
 
     variables = {**variables_fpdu, **variables_geo}

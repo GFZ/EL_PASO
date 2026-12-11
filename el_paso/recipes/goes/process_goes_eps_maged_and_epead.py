@@ -608,6 +608,7 @@ def _get_and_prepare_eps_pitch_angles_variables(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=global_attributes.NOAA_NGDC_CDF,
     )
 
     # the CDF files use -99999 as fill value, which is not the declared FILLVAL (-1e31)
@@ -651,6 +652,7 @@ def _get_and_prepare_magnetometer_variables(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=global_attributes.GOES_R_NETCDF,
     )
 
     # b_total is fill in the hires files, so the magnitude is taken from the best-estimate field vector
