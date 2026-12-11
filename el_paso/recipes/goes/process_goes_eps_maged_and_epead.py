@@ -129,7 +129,7 @@ def process_goes_eps_maged_and_epead(
     Downloads and extracts the 5-minute EPS MAGED differential electron fluxes, the 1-minute
     EPEAD integral electron fluxes (>0.8 MeV and >2 MeV, east and west telescopes; only the east one for
     GOES-15, whose west sensor degrades with local time and season) and the
-    1-minute EPS telescope pitch angles from CDAWeb for the given GOES-13/15 satellite. Points
+    1-minute EPS telescope pitch angles from SPDF for the given GOES-13/15 satellite. Points
     with a non-zero quality flag are removed and all data are binned onto a common time cadence.
     The local pitch angles are folded around 90 degrees and the MAGED fluxes sorted by ascending
     pitch angle. A fixed geostationary spacecraft position is assigned and magnetic field

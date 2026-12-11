@@ -35,7 +35,7 @@ def download_emfisis_magnetometer(
     *,
     skip_existing: bool = True,
 ) -> None:
-    """Download the daily EMFISIS level-3 4-second magnetometer files in SM coordinates from CDAWeb.
+    """Download the daily EMFISIS level-3 4-second magnetometer files in SM coordinates from SPDF.
 
     Args:
         start_time (datetime): Start of the time range to download.
@@ -48,7 +48,7 @@ def download_emfisis_magnetometer(
         start_time,
         end_time,
         save_path=save_path,
-        download_url=f"https://cdaweb.gsfc.nasa.gov/pub/data/rbsp/rbsp{satellite}/l3/emfisis/magnetometer/4sec/sm/YYYY/",
+        download_url=f"https://spdf.gsfc.nasa.gov/pub/data/rbsp/rbsp{satellite}/l3/emfisis/magnetometer/4sec/sm/YYYY/",
         file_name_stem=emfisis_magnetometer_file_name_stem(satellite),
         file_cadence="daily",
         method="request",
