@@ -61,6 +61,14 @@ GOES_R_NETCDF = [
     ep.GlobalAttributeInfo("metadata_link"),
 ]
 
+# POES SEM-1 CDF files (NOAA-14 and earlier) of SPDF, which have no institution attribute but an Acknowledgement.
+NOAA_SEM1_CDF = [
+    ep.GlobalAttributeInfo("PI_name"),
+    ep.GlobalAttributeInfo("PI_affiliation"),
+    ep.GlobalAttributeInfo("Logical_source"),
+    ep.GlobalAttributeInfo("Acknowledgement"),
+]
+
 # GOES-R series orbit (ephemeris) netCDF files, which have no acknowledgment and metadata_link attributes.
 GOES_R_EPHEMERIS_NETCDF = [
     ep.GlobalAttributeInfo("license"),
