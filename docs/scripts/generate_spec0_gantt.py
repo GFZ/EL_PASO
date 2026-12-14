@@ -1,15 +1,17 @@
 # SPDX-FileCopyrightText: 2026 GFZ Helmholtz Centre for Geosciences
 # SPDX-FileContributor: Sahil Jhawar
+# SPDX-FileContributor: Bernhard Haas
 #
 # SPDX-License-Identifier: Apache-2.0
 
 """MkDocs build hook that generates docs/getting_started/supported_versions.md.
 
 The page documents which versions of Python and el_paso's core scientific
-dependencies are currently required under SPEC-0 (scientific-python.org's
-"Minimum Supported Dependencies" policy: drop Python 3 years after release,
-drop core packages 2 years after release), rendered as a Mermaid gantt chart,
-plus a table comparing those floors against what pyproject.toml actually pins.
+dependencies must still be supported under PHEP 3 (PyHC's Python & upstream
+package support policy, which follows scientific-python.org's SPEC-0: support
+Python versions for 3 years after release and core packages for 2 years after
+release), rendered as a Mermaid gantt chart, plus a table checking the minimum
+versions in pyproject.toml against them.
 
 Release dates are fetched live from PyPI and endoflife.date on every docs
 build, so the page stays current without anyone having to hand-edit dates.
@@ -152,7 +154,7 @@ def load_releases() -> dict[str, list[tuple[str, date]]]:
 
 def compute_segments(releases: list[tuple[str, date]], support_months: int) -> list[Segment]:
     """Non-overlapping "required minimum version" windows: a version is the
-    floor from the moment the previous floor expires until its own SPEC-0
+    floor from the moment the previous floor expires until its own PHEP 3
     drop date (release + support_months)."""
     segments: list[Segment] = []
     for i, (version, released) in enumerate(releases):
@@ -211,7 +213,7 @@ def render_mermaid(all_segments: dict[str, list[Segment]], today: date) -> str:
         "gantt",
         "    dateFormat YYYY-MM-DD",
         "    axisFormat %m/%Y",
-        "    title SPEC-0 minimum supported versions",
+        "    title PHEP 3 oldest supported versions",
     ]
     for pkg in ["python", *CORE_PACKAGES]:
         lines.append(f"    section {LABELS[pkg]}")
@@ -230,20 +232,30 @@ def render_mermaid(all_segments: dict[str, list[Segment]], today: date) -> str:
 
 
 def render_compliance_table(all_segments: dict[str, list[Segment]], pins: dict[str, str], today: date) -> str:
+    """A minimum version complies when it is not newer than the oldest version that must still be supported.
+
+    Requiring an older version than that is allowed: dropping support is optional.
+    """
     rows = [
-        "| Dependency | `el_paso` requires | SPEC-0 floor (today) | Status | Next required bump |",
+        "| Dependency | `el_paso` requires | Oldest version to support (today) | Status | Minimum may be raised |",
         "|---|---|---|---|---|",
     ]
     for pkg in ["python", *CORE_PACKAGES]:
-        floor = floor_at(all_segments[pkg], today)
-        required = pins.get(pkg, "?")
-        if floor is None:
-            rows.append(f"| {LABELS[pkg]} | ≥{required} | unknown | ⚠️ check upstream | — |")
+        segments = all_segments[pkg]
+        floor = floor_at(segments, today)
+        required = pins.get(pkg)
+        if floor is None or required is None:
+            rows.append(f"| {LABELS[pkg]} | ≥{required or '?'} | unknown | ⚠️ check upstream | — |")
             continue
         floor_version, _, floor_end = floor
-        compliant = compare_versions(required, floor_version) >= 0
-        status = "✅ compliant" if compliant else "❌ action needed"
-        rows.append(f"| {LABELS[pkg]} | ≥{required} | ≥{floor_version} | {status} | by {floor_end.isoformat()} |")
+        compliant = compare_versions(required, floor_version) <= 0
+        status = "✅ compliant" if compliant else f"❌ drops {floor_version} too early"
+        next_index = segments.index(floor) + 1
+        if next_index < len(segments):
+            next_bump = f"to ≥{segments[next_index][0]} from {floor_end.isoformat()}"
+        else:
+            next_bump = f"from {floor_end.isoformat()}"
+        rows.append(f"| {LABELS[pkg]} | ≥{required} | {floor_version} | {status} | {next_bump} |")
     return "\n".join(rows)
 
 
@@ -265,12 +277,14 @@ def generate() -> None:
 
 # Supported versions
 
-`el_paso` follows [SPEC-0](https://scientific-python.org/specs/spec-0000/), the scientific Python
-ecosystem's shared policy for minimum dependency support: Python versions are dropped 3 years
-after release, and core packages (NumPy, SciPy, Matplotlib, pandas, xarray) are dropped 2 years
-after release. The chart below shows which version of each is currently required, computed from
-live release data as of the last docs build ({today.isoformat()}); the vertical line marks *today*
-whenever you're viewing this page.
+`el_paso` follows [PHEP 3](https://github.com/heliophysicsPy/standards/blob/main/pheps/phep-0003.md),
+the Python Heliophysics Community's policy for Python and upstream package support, which builds on
+[SPEC-0](https://scientific-python.org/specs/spec-0000/): every Python version released in the last
+3 years, and every release of the core packages (NumPy, SciPy, Matplotlib, pandas, xarray) from the
+last 2 years, must be supported. New releases are supported within 6 months. The chart below shows,
+for each, the oldest version that must still be supported, computed from live release data as of
+the last docs build ({today.isoformat()}); the vertical line marks *today* whenever you're viewing
+this page.
 
 {render_mermaid(all_segments, today)}
 
@@ -278,8 +292,11 @@ whenever you're viewing this page.
 
 {render_compliance_table(all_segments, pins, today)}
 
-"`el-paso` requires" reflects the floor pinned in `pyproject.toml`. When it is stricter than the
-SPEC-0 floor, that's a deliberate choice (a feature the project relies on), not a compliance gap.
+"`el_paso` requires" is the minimum version in `pyproject.toml`. It must not be newer than the
+oldest version to support; it may be older, since dropping support for old versions is optional.
+CI checks this on every pull request with PyHC's
+[PHEP 3 compliance checker](https://github.com/heliophysicsPy/pyhc-actions), and runs the tests
+with the oldest allowed dependency versions.
 """
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_FILE.write_text(content, encoding="utf-8")
