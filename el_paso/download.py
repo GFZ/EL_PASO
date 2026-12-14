@@ -48,7 +48,7 @@ TRANSIENT_HTTP_STATUS_CODES = frozenset({ERROR_TOO_MANY_REQUESTS, 500, 502, 503,
 
 # A server that does not even accept a connection within the connect timeout is treated as unresponsive and fails fast
 # while a server that connected but streams slowly gets the longer read timeout.
-CONNECT_TIMEOUT, READ_TIMEOUT = 5.0, 30.0
+CONNECT_TIMEOUT, READ_TIMEOUT = 30.0, 30.0
 REQUEST_TIMEOUT = (CONNECT_TIMEOUT, READ_TIMEOUT)
 MAX_RETRY_AFTER_SECONDS = 30.0
 
