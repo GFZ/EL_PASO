@@ -95,3 +95,109 @@ def test_w_parameters_comparison(skip_if_unreachable: Callable[..., None]) -> No
     axes[-1].set_xlabel("Index")
     plt.tight_layout()
     plt.savefig(f"{Path(__file__).parent / 'test_w_parameters_comparison.png'}")
+
+
+# ── W parameters from Tsyganenko's website (download mocked) ──────────────────
+
+
+class _FakeResponse:
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+    def raise_for_status(self) -> None:
+        pass
+
+
+def _tsyganenko_file(year: int, day: int, rows: list[tuple[int, int, list[float]]]) -> str:
+    """Build a TS05 input file: columns 0-3 are year, day, hour, minute; columns 17-22 are W1-W6."""
+    lines = []
+    for hour, minute, w_values in rows:
+        filler = [99.0] * 13  # columns 4-16 (OMNI values not read by el_paso)
+        columns = [year, day, hour, minute, *filler, *w_values]
+        lines.append(" ".join(str(c) for c in columns))
+    return "\n".join(lines) + "\n"
+
+
+def _mock_tsyganenko_website(monkeypatch: pytest.MonkeyPatch, files: dict[int, str]) -> list[str]:
+    load_sw_module = importlib.import_module("el_paso.load_indices_solar_wind_parameters")
+    requested_urls: list[str] = []
+
+    def fake_get(url: str, **_kwargs: object) -> _FakeResponse:
+        requested_urls.append(url)
+        year = int(url.rsplit("/", 1)[1][:4])
+        return _FakeResponse(files[year])
+
+    monkeypatch.setattr(load_sw_module.requests, "get", fake_get)
+    return requested_urls
+
+
+def _posix_time_variable(*times: datetime) -> ep.Variable:
+    return ep.Variable(data=np.array([t.timestamp() for t in times]), original_unit=ep.units.posixtime)
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
+def test_w_parameters_from_tsyganenko_website_are_interpolated_to_target_times(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 2015-03-17 is day 76
+    w_at_0000 = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    w_at_0005 = [3.0, 4.0, 5.0, 6.0, 7.0, 8.0]
+    files = {2015: _tsyganenko_file(2015, 76, [(0, 0, w_at_0000), (0, 5, w_at_0005)])}
+    requested_urls = _mock_tsyganenko_website(monkeypatch, files)
+
+    start_time = datetime(2015, 3, 17, 0, 0, tzinfo=timezone.utc)
+    time_var = _posix_time_variable(start_time, start_time + timedelta(minutes=2, seconds=30))
+
+    w_vars = ep.load_indices_solar_wind_parameters(
+        start_time,
+        start_time + timedelta(minutes=5),
+        ["W_params"],
+        target_time_variable=time_var,
+        w_parameter_method="TsyWebsite",
+    )
+
+    w_params = w_vars["W_params"].get_data()
+    assert w_params.shape == (2, 6)
+    np.testing.assert_allclose(w_params[0], w_at_0000)
+    np.testing.assert_allclose(w_params[1], [2.0, 3.0, 4.0, 5.0, 6.0, 7.0])
+    assert requested_urls == ["https://geo.phys.spbu.ru/~tsyganenko/models/ts05/2015_OMNI_5m_with_TS05_variables.dat"]
+
+
+@pytest.mark.standard
+def test_w_parameters_from_tsyganenko_website_span_two_years(monkeypatch: pytest.MonkeyPatch) -> None:
+    files = {
+        2014: _tsyganenko_file(2014, 365, [(23, 55, [1.0] * 6)]),
+        2015: _tsyganenko_file(2015, 1, [(0, 0, [2.0] * 6)]),
+    }
+    requested_urls = _mock_tsyganenko_website(monkeypatch, files)
+
+    t_2014 = datetime(2014, 12, 31, 23, 55, tzinfo=timezone.utc)
+    t_2015 = datetime(2015, 1, 1, 0, 0, tzinfo=timezone.utc)
+
+    w_vars = ep.load_indices_solar_wind_parameters(
+        t_2014,
+        t_2015,
+        ["W_params"],
+        target_time_variable=_posix_time_variable(t_2014, t_2015),
+        w_parameter_method="TsyWebsite",
+    )
+
+    np.testing.assert_allclose(w_vars["W_params"].get_data(), [[1.0] * 6, [2.0] * 6])
+    assert [url.rsplit("/", 1)[1][:4] for url in requested_urls] == ["2014", "2015"]
+
+
+@pytest.mark.standard
+def test_w_parameters_from_tsyganenko_website_reject_years_after_2023() -> None:
+    t = datetime(2024, 1, 1, tzinfo=timezone.utc)
+    with pytest.raises(ValueError, match="only available until 2023"):
+        ep.load_indices_solar_wind_parameters(
+            t, t, ["W_params"], target_time_variable=_posix_time_variable(t), w_parameter_method="TsyWebsite"
+        )
+
+
+@pytest.mark.standard
+def test_w_parameters_from_tsyganenko_website_require_target_time_variable() -> None:
+    t = datetime(2015, 1, 1, tzinfo=timezone.utc)
+    with pytest.raises(ValueError, match="target_time_variable"):
+        ep.load_indices_solar_wind_parameters(t, t, ["W_params"], w_parameter_method="TsyWebsite")

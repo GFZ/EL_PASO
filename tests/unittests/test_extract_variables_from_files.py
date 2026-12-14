@@ -7,8 +7,17 @@ from bisect import bisect_right
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import numpy as np
 import pytest
-from el_paso.extract_variables_from_files import _construct_file_list
+from astropy import units as u
+from el_paso.extract_variables_from_files import (
+    ExtractionInfo,
+    _construct_file_list,
+    _extract_data_from_files,
+    _extract_data_from_h5,
+    _extract_data_from_netcdf,
+    extract_variables_from_files,
+)
 
 
 @pytest.mark.minimal
@@ -175,3 +184,236 @@ def test_construct_file_list_with_callable_cadence_skips_missing_file(
     ]
     assert len(time_intervals) == len(present_dates)
     assert "No file found for 2023-01-08" in caplog.text
+
+
+# ── extracting data from HDF5 and netCDF files ────────────────────────────────
+
+
+def _write_h5(path: Path, datasets: dict[str, np.ndarray]) -> Path:
+    import h5py  # noqa: PLC0415
+
+    with h5py.File(path, "w") as file:
+        for name, data in datasets.items():
+            file[name] = data
+    return path
+
+
+_DAY_1 = datetime(2020, 1, 1, tzinfo=timezone.utc)
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
+def test_extract_variables_from_daily_h5_files(tmp_path: Path) -> None:
+    _write_h5(
+        tmp_path / "data_20200101.h5", {"FEDU": np.array([[1.0, 2.0], [3.0, 4.0]]), "Energy": np.array([1.0, 2.0])}
+    )
+    _write_h5(tmp_path / "data_20200102.h5", {"FEDU": np.array([[5.0, 6.0]]), "Energy": np.array([1.0, 2.0])})
+
+    variables = extract_variables_from_files(
+        start_time=_DAY_1,
+        end_time=_DAY_1 + timedelta(days=1, hours=12),
+        file_cadence="daily",
+        data_path=tmp_path,
+        file_name_stem="data_YYYYMMDD.h5",
+        extraction_infos=[
+            ExtractionInfo("FEDU", u.dimensionless_unscaled),
+            ExtractionInfo("Energy", u.MeV, is_time_dependent=False, result_key="Energy_FEDU"),
+        ],
+    )
+
+    np.testing.assert_array_equal(variables["FEDU"].get_data(), [[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]])
+    np.testing.assert_array_equal(variables["Energy_FEDU"].get_data(u.MeV), [1.0, 2.0])
+    assert variables["FEDU"].metadata.source_files == ["data_20200101.h5", "data_20200102.h5"]
+
+
+@pytest.mark.standard
+def test_non_time_dependent_nans_are_filled_from_next_file(tmp_path: Path) -> None:
+    files = [
+        _write_h5(tmp_path / "a.h5", {"Energy": np.array([1.0, np.nan, np.nan])}),
+        _write_h5(tmp_path / "b.h5", {"Energy": np.array([9.0, 2.0, np.nan])}),
+        _write_h5(tmp_path / "c.h5", {"Energy": np.array([9.0, 9.0, 3.0])}),
+    ]
+    infos = [ExtractionInfo("Energy", u.MeV, is_time_dependent=False)]
+
+    data = _extract_data_from_files(files, infos, None, None, None)
+
+    np.testing.assert_array_equal(data["Energy"], [1.0, 2.0, 3.0])
+
+
+@pytest.mark.standard
+def test_non_time_dependent_shape_mismatch_keeps_first_file(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    files = [
+        _write_h5(tmp_path / "a.h5", {"Energy": np.array([1.0, np.nan])}),
+        _write_h5(tmp_path / "b.h5", {"Energy": np.array([1.0, 2.0, 3.0])}),
+    ]
+    infos = [ExtractionInfo("Energy", u.MeV, is_time_dependent=False)]
+
+    data = _extract_data_from_files(files, infos, None, None, None)
+
+    np.testing.assert_array_equal(data["Energy"], [1.0, np.nan])
+    assert "size missmatch" in caplog.text
+
+
+@pytest.mark.standard
+@pytest.mark.xfail(
+    reason="np_dtype casts the data collected so far before the current file is added, so the last file is never cast",
+    strict=True,
+)
+def test_np_dtype_is_applied(tmp_path: Path) -> None:
+    files = [
+        _write_h5(tmp_path / "a.h5", {"Counts": np.array([1.5, 2.5])}),
+        _write_h5(tmp_path / "b.h5", {"Counts": np.array([3.5])}),
+    ]
+    infos = [ExtractionInfo("Counts", u.dimensionless_unscaled, np_dtype=np.int64)]
+
+    data = _extract_data_from_files(files, infos, None, None, None)
+
+    assert data["Counts"].dtype == np.int64
+    np.testing.assert_array_equal(data["Counts"], [1, 2, 3])
+
+
+@pytest.mark.standard
+def test_h5_missing_entry_is_skipped_with_warning(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    path = _write_h5(tmp_path / "a.h5", {"FEDU": np.array([1.0])})
+    infos = (ExtractionInfo("FEDU", u.dimensionless_unscaled), ExtractionInfo("Missing", u.dimensionless_unscaled))
+
+    data = _extract_data_from_h5(str(path), infos)
+
+    assert list(data) == ["FEDU"]
+    assert "Missing was not found" in caplog.text
+
+
+@pytest.mark.standard
+def test_h5_groups_are_not_supported(tmp_path: Path) -> None:
+    import h5py  # noqa: PLC0415
+
+    path = tmp_path / "a.h5"
+    with h5py.File(path, "w") as file:
+        file.create_group("FEDU")
+
+    with pytest.raises(NotImplementedError, match="Groups"):
+        _extract_data_from_h5(str(path), (ExtractionInfo("FEDU", u.dimensionless_unscaled),))
+
+
+@pytest.mark.standard
+def test_h5_named_datatype_is_rejected(tmp_path: Path) -> None:
+    import h5py  # noqa: PLC0415
+
+    path = tmp_path / "a.h5"
+    with h5py.File(path, "w") as file:
+        file["FEDU"] = np.dtype("f8")  # stores a named datatype, not a dataset
+
+    with pytest.raises(TypeError, match="invalid DataType"):
+        _extract_data_from_h5(str(path), (ExtractionInfo("FEDU", u.dimensionless_unscaled),))
+
+
+@pytest.mark.standard
+def test_netcdf_masked_values(tmp_path: Path) -> None:
+    import netCDF4  # noqa: PLC0415
+
+    path = tmp_path / "a.nc"
+    with netCDF4.Dataset(path, "w") as file:
+        file.createDimension("time", 3)
+        flux = file.createVariable("FEDU", "f8", ("time",), fill_value=-1.0)
+        flux[:] = [1.0, -1.0, 3.0]
+        counts = file.createVariable("Counts", "i4", ("time",), fill_value=-9)
+        counts[:] = [1, -9, 3]
+
+    infos = (ExtractionInfo("FEDU", u.dimensionless_unscaled), ExtractionInfo("Counts", u.dimensionless_unscaled))
+    data = _extract_data_from_netcdf(str(path), infos)
+
+    # masked floats become NaN, masked integers keep their stored value
+    np.testing.assert_array_equal(data["FEDU"], [1.0, np.nan, 3.0])
+    np.testing.assert_array_equal(data["Counts"], [1, -9, 3])
+
+
+@pytest.mark.standard
+def test_netcdf_missing_entry_is_skipped_with_warning(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    import netCDF4  # noqa: PLC0415
+
+    path = tmp_path / "a.nc"
+    with netCDF4.Dataset(path, "w") as file:
+        file.createDimension("time", 1)
+        file.createVariable("FEDU", "f8", ("time",))[:] = [1.0]
+
+    infos = (ExtractionInfo("FEDU", u.dimensionless_unscaled), ExtractionInfo("Missing", u.dimensionless_unscaled))
+    data = _extract_data_from_netcdf(str(path), infos)
+
+    assert list(data) == ["FEDU"]
+    assert "Missing was not found" in caplog.text
+
+
+@pytest.mark.standard
+def test_netcdf_groups_are_not_supported(tmp_path: Path) -> None:
+    import netCDF4  # noqa: PLC0415
+
+    path = tmp_path / "a.nc"
+    with netCDF4.Dataset(path, "w") as file:
+        file.createGroup("sub")
+
+    with pytest.raises(NotImplementedError, match="Groups"):
+        _extract_data_from_netcdf(str(path), (ExtractionInfo("FEDU", u.dimensionless_unscaled),))
+
+
+# ── dispatch by file suffix and argument checks ───────────────────────────────
+
+
+@pytest.mark.standard
+def test_custom_extractor_and_data_modifier_are_used(tmp_path: Path) -> None:
+    path = tmp_path / "a.xyz"
+    path.touch()
+    calls: list[str] = []
+
+    def extractor(file_path: str, infos: tuple[ExtractionInfo, ...]) -> dict:
+        calls.append(file_path)
+        return {info.name_or_column: np.array([1.0, 2.0]) for info in infos}
+
+    def double(data: dict, _infos: tuple[ExtractionInfo, ...]) -> dict:
+        return {key: value * 2 for key, value in data.items()}
+
+    data = _extract_data_from_files(
+        [path], [ExtractionInfo("FEDU", u.dimensionless_unscaled)], None, {".xyz": extractor}, double
+    )
+
+    assert calls == [str(path)]
+    np.testing.assert_array_equal(data["FEDU"], [2.0, 4.0])
+
+
+@pytest.mark.standard
+@pytest.mark.parametrize(
+    ("suffix", "error", "match"),
+    [(".mat", NotImplementedError, "MATLAB"), (".xyz", ValueError, "Unsupported file extension")],
+)
+def test_unsupported_file_suffix(tmp_path: Path, suffix: str, error: type[Exception], match: str) -> None:
+    path = tmp_path / f"a{suffix}"
+    path.touch()
+    with pytest.raises(error, match=match):
+        _extract_data_from_files([path], [ExtractionInfo("FEDU", u.dimensionless_unscaled)], None, None, None)
+
+
+@pytest.mark.standard
+def test_extract_variables_rejects_start_after_end(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="start_time must be before end_time"):
+        extract_variables_from_files(_DAY_1 + timedelta(days=1), _DAY_1, "daily", tmp_path, "data_YYYYMMDD.h5", [])
+
+
+@pytest.mark.standard
+def test_extract_variables_without_files_raises(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="No file found"):
+        extract_variables_from_files(_DAY_1, _DAY_1, "daily", tmp_path, "data_YYYYMMDD.h5", [])
+
+
+@pytest.mark.standard
+def test_integer_column_needs_result_key(tmp_path: Path) -> None:
+    (tmp_path / "data_20200101.csv").write_text("1.0,2.0\n3.0,4.0\n")
+
+    with pytest.raises(ValueError, match="result_key"):
+        extract_variables_from_files(
+            _DAY_1,
+            _DAY_1,
+            "daily",
+            tmp_path,
+            "data_YYYYMMDD.csv",
+            [ExtractionInfo(1, u.dimensionless_unscaled)],
+            pd_read_csv_kwargs={"header": None},
+        )
