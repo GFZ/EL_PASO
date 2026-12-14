@@ -42,8 +42,11 @@ ORBIT_PERIOD_S = 14 * 3600 + 5 * 60
 INCLINATION = np.radians(56.0)
 
 
-def _write_input(raw_data_path: Path) -> None:
-    """One daily L1 file with one hour of 15 s samples of electrons, protons and a valid position."""
+def _write_input(raw_data_path: Path, *, valid_positions: bool = True) -> None:
+    """One daily L1 file with one hour of 15 s samples of electrons, protons and the position.
+
+    With `valid_positions` False, the position is zero-filled, and NaN in a few samples, as in some real files.
+    """
     timestamps = sample_times(START_TIME, timedelta(hours=1), timedelta(seconds=15))
     # around the ascending node; during the storm of this day the field lines at higher latitudes are open in T01s
     phase = 2 * np.pi * (timestamps - timestamps[0]) / ORBIT_PERIOD_S - 0.2
@@ -55,6 +58,10 @@ def _write_input(raw_data_path: Path) -> None:
     electron_flux[6:14, 2] = np.nan  # a fill value for at least one whole bin
     proton_flux = power_law_spectrum(timestamps, np.array(PROTON_ENERGY_MEV), flux_at_e0=10.0, e0=1.0, index=2.0)
     proton_flux[18:26, 0] = -1.0  # negative for at least one whole bin, removed by the lower threshold
+
+    if not valid_positions:
+        position = np.zeros_like(position)
+        position[100:110] = np.nan
 
     write_cdf(
         raw_data_path
@@ -68,7 +75,6 @@ def _write_input(raw_data_path: Path) -> None:
             "FEDO_Energy": np.array(ELECTRON_ENERGY_MEV),
             "FPDO": proton_flux,
             "FPDO_Energy": np.array(PROTON_ENERGY_MEV),
-            # all positions are valid, so the recipe does not fill any from Space-Track orbital elements
             "ODI_Position": position,
         },
         cdf_epoch_variables=frozenset({"Epoch"}),
@@ -122,6 +128,74 @@ def test_gssc_emu_synthetic(
     assert_matches_reference(
         GFZDataSet,
         lambda path: make_strategy(path, mag_field, SATELLITE),
+        processed_data_path,
+        START_TIME,
+        END_TIME,
+        renew_solution=renew_solution,
+        reference_path=SYNTHETIC_REFERENCE_DATA,
+    )
+
+
+# Galileo-like mean elements of the satellite (NORAD 41859), near the processed day
+_OMM_RECORD = {
+    "OBJECT_NAME": "GSAT0207 (GALILEO 15)",
+    "OBJECT_ID": "2016-069A",
+    "EPOCH": "2017-09-07T18:00:00.000000",
+    "MEAN_MOTION": "1.70475000",
+    "ECCENTRICITY": "0.00020000",
+    "INCLINATION": "54.6000",
+    "RA_OF_ASC_NODE": "26.4000",
+    "ARG_OF_PERICENTER": "300.0000",
+    "MEAN_ANOMALY": "60.0000",
+    "EPHEMERIS_TYPE": "0",
+    "CLASSIFICATION_TYPE": "U",
+    "NORAD_CAT_ID": "41859",
+    "ELEMENT_SET_NO": "999",
+    "REV_AT_EPOCH": "1500",
+    "BSTAR": "0.00000000000000",
+    "MEAN_MOTION_DOT": "0.00000000",
+    "MEAN_MOTION_DDOT": "0.0000000000000",
+}
+
+
+@pytest.mark.standard
+@pytest.mark.usefixtures("disable_downloads")
+def test_gssc_emu_positions_from_omm_synthetic(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, renew_solution: bool
+) -> None:
+    """Invalid positions in the L1 file are propagated from Space-Track OMM elements found in the raw data path."""
+    import el_paso as ep  # noqa: PLC0415
+
+    raw_data_path = tmp_path / "raw"
+    processed_data_path = tmp_path / "processed"
+    mag_field = MAG_FIELD_BY_RECIPE["gssc_emu_electrons_omm_positions"]
+    _write_input(raw_data_path, valid_positions=False)
+
+    omm_file = raw_data_path / "OMM" / "GSAT0207_GALILEO_15" / f"omm_{START_TIME:%Y%m%d}.csv"
+    omm_file.parent.mkdir(parents=True)
+    omm_file.write_text(",".join(_OMM_RECORD) + "\n" + ",".join(_OMM_RECORD.values()) + "\n")
+
+    # download_omm always logs in to Space-Track, also when the files exist, so it is replaced
+    omm_requests = []
+    monkeypatch.setattr(ep, "download_omm", lambda norad_ids, *args, **kwargs: omm_requests.append(norad_ids))
+
+    process_gssc_emu_electrons(
+        START_TIME,
+        END_TIME,
+        satellite=SATELLITE,
+        mag_field=mag_field,
+        raw_data_path=raw_data_path,
+        processed_data_path=processed_data_path,
+        bin_cadence=BIN_CADENCE,
+        num_cores=4,
+        username="unused",  # downloads are disabled
+        password="unused",  # noqa: S106
+    )
+
+    assert omm_requests == ["41859"]
+    assert_matches_reference(
+        GFZDataSet,
+        lambda path: gssc_emu_electron_strategy(path, mag_field, SATELLITE),
         processed_data_path,
         START_TIME,
         END_TIME,

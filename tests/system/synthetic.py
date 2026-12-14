@@ -35,21 +35,27 @@ MAG_FIELD_BY_RECIPE: dict[str, MagneticFieldLiteral] = {
     "gps": "Dip",
     "elfin_epd_electrons": "T01",
     "gssc_emu_electrons": "T01s",
+    "gssc_emu_electrons_omm_positions": "Dip",
     "gssc_emu_protons": "T89",
     "ngrm": "T96",
     "probav_ept_electrons": "TS04",
+    "probav_ept_electrons_corrected": "T01",
     "probav_ept_protons": "OP77",
     "arase_hep_l": "Dip",
     "arase_hep_h": "T89",
     "arase_mepe": "OP77",
+    "arase_mepe_level_3_orbit": "TS04",
     "arase_pwe_densities": "T01",
     "arase_xep": "T96",
+    "arase_xep_level_3_orbit": "OP77Q",
     "arase_xep_realtime": "T01s",
 }
-"""Magnetic field model of each synthetic test. Every distinct IRBEM model is used by two or three recipes.
+"""Magnetic field model of each synthetic test. Every distinct IRBEM model is used by two or three tests.
 
-TS05 and T04s are aliases of TS04, and OP77Q of OP77, so they are not used. ``arase_hep_h`` reads the field
-quantities from the Arase Level 3 orbit files, which only exist for OP77Q, T89 and TS04.
+TS05 and T04s are aliases of TS04, and OP77Q of OP77, so they are not used with IRBEM. The Arase cases on
+the Level 3 orbit (``arase_hep_h``, ``arase_mepe_level_3_orbit`` and ``arase_xep_level_3_orbit``) read the
+field quantities from the Level 3 orbit files, which only exist for OP77Q, T89 and TS04. Cases of the
+same recipe and satellite need different models, since the model is part of the output file name.
 """
 
 

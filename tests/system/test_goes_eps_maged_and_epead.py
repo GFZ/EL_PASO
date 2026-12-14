@@ -15,7 +15,17 @@ from tests.system.helpers import RAW_DATA, REFERENCE_DATA, assert_matches_refere
 
 
 @pytest.mark.standard
+@pytest.mark.parametrize(
+    ("mag_field", "epead_pad_method"),
+    [
+        pytest.param("T01s", "maged", id="maged_pad"),
+        # the model name is part of the file name, so each case needs its own model
+        pytest.param("T89", "Smirnov2022", id="smirnov2022_pad"),
+    ],
+)
 def test_goes_eps_maged_and_epead_snapshot(
+    mag_field: str,
+    epead_pad_method: str,
     tmpdir: Path,
     *,
     renew_solution: bool,
@@ -29,19 +39,26 @@ def test_goes_eps_maged_and_epead_snapshot(
         start_time=start_time,
         end_time=end_time,
         satellite="goes15",
-        mag_field="T01s",
+        mag_field=mag_field,
         raw_data_path=RAW_DATA / "GOES",
         processed_data_path=processed_data_path,
         num_cores=32,
         save_strategy="netcdf",
+        epead_pad_method=epead_pad_method,
     )
 
-    out_path = processed_data_path / "GOES" / "goes15" / "maged_epead" / "goes15_maged_epead_20170901to20170930_T01s.nc"
+    out_path = (
+        processed_data_path
+        / "GOES"
+        / "goes15"
+        / "maged_epead"
+        / f"goes15_maged_epead_20170901to20170930_{mag_field}.nc"
+    )
     assert out_path.exists(), "File did not get written!"
 
     assert_matches_reference(
         GFZDataSet,
-        lambda path: goes_eps_maged_and_epead_netcdf_strategy(path, "T01s", "goes15"),
+        lambda path: goes_eps_maged_and_epead_netcdf_strategy(path, mag_field, "goes15"),
         processed_data_path,
         start_time,
         end_time,

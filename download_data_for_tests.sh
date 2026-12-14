@@ -7,7 +7,7 @@
 set -e
 
 REPO_ID="spsw/EL-PASO-Test-Data"
-REVISION="c5e586957e1da7e11df147c76ceab29817a8679d"
+REVISION="5e89b9bedd88cc47909f8ad6feb7afe688aecdce"
 OUTPUT_DIR="./tests/system/"
 
 echo "Downloading ${REPO_ID}@${REVISION}..."

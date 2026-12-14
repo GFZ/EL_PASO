@@ -83,18 +83,27 @@ def _write_input(raw_data_path: Path) -> None:
 @pytest.mark.standard
 @pytest.mark.usefixtures("disable_downloads")
 @pytest.mark.parametrize(
-    ("process", "make_strategy", "mag_field"),
+    ("process", "make_strategy", "mag_field", "kwargs"),
     [
         pytest.param(
             process_ept_electron_fluxes,
             probav_ept_electron_strategy,
             MAG_FIELD_BY_RECIPE["probav_ept_electrons"],
+            {},
             id="ept_electrons",
+        ),
+        pytest.param(
+            process_ept_electron_fluxes,
+            probav_ept_electron_strategy,
+            MAG_FIELD_BY_RECIPE["probav_ept_electrons_corrected"],
+            {"apply_correction_factors": True},
+            id="ept_electrons_corrected",
         ),
         pytest.param(
             process_ept_proton_fluxes,
             probav_ept_proton_strategy,
             MAG_FIELD_BY_RECIPE["probav_ept_protons"],
+            {},
             id="ept_protons",
         ),
     ],
@@ -103,6 +112,7 @@ def test_probav_synthetic(
     process: Callable[..., None],
     make_strategy: Callable[..., object],
     mag_field: MagneticFieldLiteral,
+    kwargs: dict[str, object],
     tmp_path: Path,
     *,
     renew_solution: bool,
@@ -121,6 +131,7 @@ def test_probav_synthetic(
         num_cores=4,
         client_id="unused",  # downloads are disabled
         client_secret="unused",  # noqa: S106
+        **kwargs,
     )
 
     assert_matches_reference(
@@ -132,3 +143,24 @@ def test_probav_synthetic(
         renew_solution=renew_solution,
         reference_path=SYNTHETIC_REFERENCE_DATA,
     )
+
+
+@pytest.mark.standard
+@pytest.mark.usefixtures("disable_downloads")
+@pytest.mark.parametrize("process", [process_ept_electron_fluxes, process_ept_proton_fluxes])
+@pytest.mark.parametrize(
+    ("credentials", "message"),
+    [({"client_secret": "unused"}, "Client ID not found"), ({"client_id": "unused"}, "Client secret not found")],
+)
+def test_probav_requires_esa_credentials(
+    process: Callable[..., None],
+    credentials: dict[str, str],
+    message: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("CLIENT_ID", raising=False)
+    monkeypatch.delenv("CLIENT_SECRET", raising=False)
+
+    with pytest.raises(ValueError, match=message):
+        process(START_TIME, END_TIME, raw_data_path=tmp_path, processed_data_path=tmp_path, **credentials)

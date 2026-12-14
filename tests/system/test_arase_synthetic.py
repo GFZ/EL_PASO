@@ -63,8 +63,13 @@ def _write_orbit_l2(path: Path) -> None:
     write_cdf(path, {"epoch": timestamps, "pos_sm": _orbit_sm(timestamps)}, tt2000_variables=frozenset({"epoch"}))
 
 
-def _write_orbit_l3_t89(raw_data_path: Path) -> None:
-    """A Level 3 T89 orbit file with 1 min cadence: field strengths, Lm and L* per local pitch angle, equator."""
+# file and variable labels of the Level 3 orbit files of each model
+_L3_ORBIT_LABELS = {"T89": ("t89", "t89"), "TS04": ("ts04", "TS04"), "OP77Q": ("op", "op")}
+
+
+def _write_orbit_l3(raw_data_path: Path, mag_field: str) -> None:
+    """A Level 3 orbit file with 1 min cadence: field strengths, Lm and L* per local pitch angle, equator."""
+    file_label, variable_label = _L3_ORBIT_LABELS[mag_field]
     timestamps = sample_times(START_TIME, DURATION, timedelta(minutes=1))
     n = len(timestamps)
     radius = np.linalg.norm(_orbit_sm(timestamps), axis=1)
@@ -76,16 +81,34 @@ def _write_orbit_l3_t89(raw_data_path: Path) -> None:
     lstar[:, -1] = np.nan  # fill value -1e31
     position_eq = np.column_stack((radius * 1.01, np.linspace(19.5, 20.2, n), np.zeros(n)))  # R0, MLT, unused
     write_cdf(
-        raw_data_path / f"erg_orb_l3_t89_{START_TIME:%Y%m%d}_v02.cdf",
+        raw_data_path / f"erg_orb_l3_{file_label}_{START_TIME:%Y%m%d}_v02.cdf",
         {
             "epoch": timestamps,
-            "pos_blocal_t89": b_local,
-            "pos_beq_t89": b_eq,
-            "pos_lmc_t89": lm,
-            "pos_lstar_t89": lstar,
-            "pos_eq_t89": position_eq,
+            f"pos_blocal_{variable_label}": b_local,
+            f"pos_beq_{variable_label}": b_eq,
+            f"pos_lmc_{variable_label}": lm,
+            f"pos_lstar_{variable_label}": lstar,
+            f"pos_eq_{variable_label}": position_eq,
         },
         tt2000_variables=frozenset({"epoch"}),
+    )
+
+
+def _write_mgf(raw_data_path: Path) -> None:
+    """An MGF Level 2 file with the 8 s field magnitude and quality flags, some of them bad."""
+    timestamps = sample_times(START_TIME, DURATION, timedelta(seconds=8))
+    n = len(timestamps)
+    radius = np.linalg.norm(_orbit_sm(timestamps), axis=1)
+    quality = np.zeros((n, 16))
+    # each bad run covers at least one whole (centred) 5 min bin
+    quality[100:180, 0] = 1  # offset error
+    quality[250:330, 3] = 20  # sine-fit RMS too large
+    b_total = 1.1 * 31000.0 / radius**3
+    b_total[350:430] = -1.0  # non-positive
+    write_cdf(
+        raw_data_path / f"erg_mgf_l2_8sec_{START_TIME:%Y%m%d}_v03_04.cdf",
+        {"epoch_8sec": timestamps, "magt_8sec": b_total, "quality_8sec": quality},
+        tt2000_variables=frozenset({"epoch_8sec"}),
     )
 
 
@@ -125,7 +148,8 @@ def _write_hep_l_input(raw_data_path: Path) -> None:
 
 def _write_hep_h_input(raw_data_path: Path) -> None:
     _write_hep_l3_pa(raw_data_path)
-    _write_orbit_l3_t89(raw_data_path)
+    _write_orbit_l3(raw_data_path, "T89")
+    _write_mgf(raw_data_path)
 
 
 def _write_mepe_input(raw_data_path: Path) -> None:
@@ -148,6 +172,12 @@ def _write_mepe_input(raw_data_path: Path) -> None:
     _write_orbit_l2(raw_data_path / f"erg_orb_l2_{START_TIME:%Y%m%d}_v05.cdf")
 
 
+def _write_mepe_level_3_input(raw_data_path: Path) -> None:
+    _write_mepe_input(raw_data_path)
+    _write_orbit_l3(raw_data_path, "TS04")
+    _write_mgf(raw_data_path)
+
+
 def _write_xep_input(raw_data_path: Path) -> None:
     """One XEP Level 2 omnidirectional flux file with 8 s spectra in 9 channels, and the Level 2 orbit."""
     timestamps = sample_times(START_TIME, DURATION, timedelta(seconds=8))
@@ -161,6 +191,12 @@ def _write_xep_input(raw_data_path: Path) -> None:
         tt2000_variables=frozenset({"Epoch"}),
     )
     _write_orbit_l2(raw_data_path / f"erg_orb_l2_{START_TIME:%Y%m%d}_v05.cdf")
+
+
+def _write_xep_level_3_input(raw_data_path: Path) -> None:
+    _write_xep_input(raw_data_path)
+    _write_orbit_l3(raw_data_path, "OP77Q")
+    _write_mgf(raw_data_path)
 
 
 def _write_pwe_input(raw_data_path: Path) -> None:
@@ -216,8 +252,8 @@ def _write_xep_realtime_input(raw_data_path: Path) -> None:
             arase_hep_h_strategy,
             _write_hep_h_input,
             MAG_FIELD_BY_RECIPE["arase_hep_h"],
-            {"save_strategy": "netcdf", "use_level_3_orbit_data": True},
-            id="hep_h_level_3_orbit",
+            {"save_strategy": "netcdf", "use_level_3_orbit_data": True, "add_B_obs": True},
+            id="hep_h_level_3_orbit_b_obs",
         ),
         pytest.param(
             process_arase_mepe,
@@ -226,6 +262,14 @@ def _write_xep_realtime_input(raw_data_path: Path) -> None:
             MAG_FIELD_BY_RECIPE["arase_mepe"],
             {"save_strategy": "netcdf", "use_level_3_orbit_data": False},
             id="mepe_level_2_orbit",
+        ),
+        pytest.param(
+            process_arase_mepe,
+            arase_mepe_strategy,
+            _write_mepe_level_3_input,
+            MAG_FIELD_BY_RECIPE["arase_mepe_level_3_orbit"],
+            {"save_strategy": "netcdf", "use_level_3_orbit_data": True, "add_B_obs": True},
+            id="mepe_level_3_orbit_b_obs",
         ),
         pytest.param(
             process_arase_pwe_density,
@@ -243,6 +287,14 @@ def _write_xep_realtime_input(raw_data_path: Path) -> None:
             {"use_level_3_orbit_data": False},
             id="xep_level_2_orbit",
             marks=pytest.mark.minimal,
+        ),
+        pytest.param(
+            process_arase_xep,
+            arase_xep_strategy,
+            _write_xep_level_3_input,
+            MAG_FIELD_BY_RECIPE["arase_xep_level_3_orbit"],
+            {"use_level_3_orbit_data": True, "add_B_obs": True},
+            id="xep_level_3_orbit_b_obs",
         ),
         pytest.param(
             process_arase_xep_real_time,
