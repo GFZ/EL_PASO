@@ -125,3 +125,50 @@ jobs:
           uv run coveralls --service=github
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # PHEP 3: test with the oldest dependency versions that pyproject.toml allows, so the minimum versions stay honest.
+  tests-minimum-versions:
+    if: github.event.action != 'labeled' || github.event.label.name == 'run-standard-tests'
+    needs: [ruff, ty]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+          cache-suffix: irbem-portable-lowest
+
+      - name: Install the lowest allowed versions of the direct dependencies
+        run: |
+          uv venv
+          # The test tools are not in [project.dependencies]; give them a floor so "lowest" does not pick ancient releases.
+          uv pip install --resolution lowest-direct -e . "pytest>=9.0.2" "pytest-timeout>=2.3" "click>=8.1"
+          uv pip list
+
+      - name: Get test data revision
+        id: test-data-revision
+        run: echo "id=$(grep -oP 'REVISION="\K[^"]+' download_data_for_tests.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache test data
+        id: cache-test-data
+        uses: actions/cache@v6
+        with:
+          path: tests/system/data
+          key: hf-test-data-${{ steps.test-data-revision.outputs.id }}
+
+      - name: Download test data from Hugging Face
+        if: steps.cache-test-data.outputs.cache-hit != 'true'
+        run: bash download_data_for_tests.sh
+
+      - name: Run tests
+        env:
+          _TYPER_FORCE_DISABLE_TERMINAL: "1"
+          EL_PASO_SKIP_DOWNLOAD: "1"
+          # Same tiers as the main test job: pull requests run the minimal tests unless labelled run-standard-tests.
+          MARKER: ${{ (github.event_name == 'pull_request' && !(github.event.action == 'labeled' && github.event.label.name == 'run-standard-tests') && 'minimal') || 'standard or minimal' }}
+        run: .venv/bin/python -m pytest -rf tests -m "$MARKER" --indices_sw_param_data_path tests/system/data/indices_sw_params --timeout=600 --timeout-method=thread
