@@ -67,6 +67,10 @@ jobs:
       matrix:
         python-version: ["3.12", "3.13", "3.14"]
         os: [ubuntu-latest]
+        # PyHC standard 4 (operating system support): macOS runs the same tests, on one Python version.
+        include:
+          - os: macos-latest
+            python-version: "3.12"
     runs-on: ${{ matrix.os }}
     # A full standard run takes about 15 minutes; stop hung runs instead of waiting for the 6-hour default.
     timeout-minutes: 30
@@ -81,14 +85,16 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache-suffix: irbem-portable
 
+      # On macOS, the runner image ships gfortran-NN from Homebrew; IRBEM's osx64 makefile picks the newest one.
       - name: Install dependencies
         run: |
           uv sync
           uv pip install coveralls coverage pytest-cov
 
+      # sed instead of grep -P, which BSD grep on macOS does not have.
       - name: Get test data revision
         id: test-data-revision
-        run: echo "id=$(grep -oP 'REVISION="\K[^"]+' download_data_for_tests.sh)" >> "$GITHUB_OUTPUT"
+        run: echo "id=$(sed -n 's/^REVISION="\([^"]*\)".*/\1/p' download_data_for_tests.sh)" >> "$GITHUB_OUTPUT"
 
       - name: Cache test data
         id: cache-test-data
@@ -120,57 +126,13 @@ jobs:
         run: uv run coverage run -m pytest -rf tests -m "$MARKER" --indices_sw_param_data_path tests/system/data/indices_sw_params --timeout=600 --timeout-method=thread
 
       - name: Run Coveralls
-        if: ${{ success() && matrix.python-version == '3.12' }}
+        if: ${{ success() && matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12' }}
         # Settings are in pyproject.toml [tool.coverage.run]: every pool worker writes its own data file, merged here.
         run: |
           uv run coverage combine
           uv run coveralls --service=github
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  # PyHC standard 4 (operating system support): run the minimal tests on macOS too. Only the minimal tests, on one
-  # Python version, and without coverage: the full matrix above runs on Linux.
-  tests-macos:
-    if: github.event.action != 'labeled' || github.event.label.name == 'run-standard-tests'
-    needs: [ruff, ty]
-    runs-on: macos-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          python-version: "3.12"
-          cache-suffix: irbem-portable
-
-      # The runner image ships gfortran-NN from Homebrew; IRBEM's osx64 makefile picks the newest one.
-      - name: Install dependencies
-        run: uv sync
-
-      # BSD grep on macOS has no -P, so read the revision with sed.
-      - name: Get test data revision
-        id: test-data-revision
-        run: echo "id=$(sed -n 's/^REVISION="\([^"]*\)".*/\1/p' download_data_for_tests.sh)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache test data
-        id: cache-test-data
-        uses: actions/cache@v6
-        with:
-          path: tests/system/data
-          key: hf-test-data-${{ steps.test-data-revision.outputs.id }}
-
-      - name: Download test data from Hugging Face
-        if: steps.cache-test-data.outputs.cache-hit != 'true'
-        run: bash download_data_for_tests.sh
-
-      - name: Run minimal tests
-        env:
-          _TYPER_FORCE_DISABLE_TERMINAL: "1"
-          EL_PASO_SKIP_DOWNLOAD: "1"
-        run: uv run pytest -rf tests -m minimal --indices_sw_param_data_path tests/system/data/indices_sw_params --timeout=600 --timeout-method=thread
 
   # PHEP 3: test with the oldest dependency versions that pyproject.toml allows, so the minimum versions stay honest.
   tests-minimum-versions:
