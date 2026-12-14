@@ -117,3 +117,11 @@ docs = [
     "mkdocs-asciinema-player>=1.2.0",
     "mkdocs-releasekit>=1.0.2",
 ]
+
+[tool.coverage.run]
+source = ["el_paso"]
+# Pool workers (pathos/multiprocess, forked) run interpolation and IRBEM code. Without these settings their lines
+# count as missed. Each worker writes its own .coverage.* file, which `coverage combine` merges.
+parallel = true
+patch = ["fork", "_exit"]
+sigterm = true

@@ -117,11 +117,13 @@ jobs:
           MARKER: ${{ (github.event.action == 'labeled' && github.event.label.name == 'run-network-tests' && 'network') || (github.event_name == 'pull_request' && !(github.event.action == 'labeled' && github.event.label.name == 'run-standard-tests') && 'minimal') || 'standard or minimal' }}
         # If a single test runs longer than 10 minutes, the thread method prints the stack of every thread (so a hang
         # shows where it is stuck) and then ends the pytest run.
-        run: uv run coverage run --source el_paso -m pytest -rf tests -m "$MARKER" --indices_sw_param_data_path tests/system/data/indices_sw_params --timeout=600 --timeout-method=thread
+        run: uv run coverage run -m pytest -rf tests -m "$MARKER" --indices_sw_param_data_path tests/system/data/indices_sw_params --timeout=600 --timeout-method=thread
 
       - name: Run Coveralls
         if: ${{ success() && matrix.python-version == '3.12' }}
+        # Settings are in pyproject.toml [tool.coverage.run]: every pool worker writes its own data file, merged here.
         run: |
+          uv run coverage combine
           uv run coveralls --service=github
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
