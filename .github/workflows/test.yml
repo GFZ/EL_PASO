@@ -22,19 +22,7 @@ env:
   IRBEM_MARCH_NATIVE: "0"
 
 jobs:
-  ruff:
-    if: github.event.action != 'labeled' || github.event.label.name == 'run-standard-tests' || github.event.label.name == 'run-network-tests'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: astral-sh/ruff-action@main
-        with:
-          version: "latest"
-          src: el_paso
-
-  ty:
+  lint:
     if: github.event.action != 'labeled' || github.event.label.name == 'run-standard-tests' || github.event.label.name == 'run-network-tests'
     runs-on: ubuntu-latest
     steps:
@@ -42,26 +30,51 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@main
+      - uses: astral-sh/setup-uv@v7
         with:
-          enable-cache: true
+          python-version: "3.12"
           cache-suffix: irbem-portable
 
-      - name: Set up Python
-        run: uv python install 3.12
+      # ruff and ty are in the locked dev dependencies, so both run at the versions pinned in uv.lock.
+      - run: uv run --locked ruff check el_paso
+      - run: uv run --locked ty check
 
-      - name: Install project and ty
-        run: |
-          uv sync --locked
-          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+  # Fetch the Hugging Face test data once (cached by revision) and hand it to the test jobs, which run on different systems.
+  test-data:
+    if: github.event.action != 'labeled' || github.event.label.name == 'run-standard-tests' || github.event.label.name == 'run-network-tests'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
-      - name: Run ty
-        run: ty check
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Get test data revision
+        id: test-data-revision
+        run: echo "id=$(grep -oP 'REVISION="\K[^"]+' download_data_for_tests.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache test data
+        id: cache-test-data
+        uses: actions/cache@v6
+        with:
+          path: tests/system/data
+          key: hf-test-data-${{ steps.test-data-revision.outputs.id }}
+
+      - name: Download test data from Hugging Face
+        if: steps.cache-test-data.outputs.cache-hit != 'true'
+        run: bash download_data_for_tests.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-data
+          path: tests/system/data
+          retention-days: 1
 
   tests:
     if: github.event.action != 'labeled' || github.event.label.name == 'run-standard-tests' || github.event.label.name == 'run-network-tests'
-    needs: [ruff, ty]
+    needs: [lint, test-data]
     strategy:
       fail-fast: false
       matrix:
@@ -72,7 +85,7 @@ jobs:
           - os: macos-latest
             python-version: "3.12"
     runs-on: ${{ matrix.os }}
-    # A full standard run takes about 15 minutes; stop hung runs instead of waiting for the 6-hour default.
+    # A full standard run takes about <5 minutes; stop hung runs instead of waiting for the 6-hour default.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -85,27 +98,15 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache-suffix: irbem-portable
 
-      # On macOS, the runner image ships gfortran-NN from Homebrew; IRBEM's osx64 makefile picks the newest one.
+      # The macOS runner image ships gfortran-NN from Homebrew; IRBEM's osx64 makefile picks the newest one.
       - name: Install dependencies
         run: |
           uv sync
-          uv pip install coveralls coverage pytest-cov
 
-      # sed instead of grep -P, which BSD grep on macOS does not have.
-      - name: Get test data revision
-        id: test-data-revision
-        run: echo "id=$(sed -n 's/^REVISION="\([^"]*\)".*/\1/p' download_data_for_tests.sh)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache test data
-        id: cache-test-data
-        uses: actions/cache@v6
+      - uses: actions/download-artifact@v4
         with:
+          name: test-data
           path: tests/system/data
-          key: hf-test-data-${{ steps.test-data-revision.outputs.id }}
-
-      - name: Download test data from Hugging Face
-        if: steps.cache-test-data.outputs.cache-hit != 'true'
-        run: bash download_data_for_tests.sh
 
       - name: Run tests
         env:
@@ -123,7 +124,10 @@ jobs:
           MARKER: ${{ (github.event.action == 'labeled' && github.event.label.name == 'run-network-tests' && 'network') || (github.event_name == 'pull_request' && !(github.event.action == 'labeled' && github.event.label.name == 'run-standard-tests') && 'minimal') || 'standard or minimal' }}
         # If a single test runs longer than 10 minutes, the thread method prints the stack of every thread (so a hang
         # shows where it is stuck) and then ends the pytest run.
-        run: uv run coverage run -m pytest -rf tests -m "$MARKER" --indices_sw_param_data_path tests/system/data/indices_sw_params --timeout=600 --timeout-method=thread
+        # Coverage is measured on Linux only; macOS runs plain pytest.
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then RUNNER="coverage run -m"; else RUNNER=""; fi
+          uv run $RUNNER pytest -rf tests -m "$MARKER" --indices_sw_param_data_path tests/system/data/indices_sw_params --timeout=600 --timeout-method=thread
 
       - name: Run Coveralls
         if: ${{ success() && matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12' }}
@@ -137,7 +141,7 @@ jobs:
   # PHEP 3: test with the oldest dependency versions that pyproject.toml allows, so the minimum versions stay honest.
   tests-minimum-versions:
     if: github.event.action != 'labeled' || github.event.label.name == 'run-standard-tests'
-    needs: [ruff, ty]
+    needs: [test-data]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -158,20 +162,10 @@ jobs:
           uv pip install --resolution lowest-direct -e . "pytest>=9.0.2" "pytest-timeout>=2.3" "click>=8.1"
           uv pip list
 
-      - name: Get test data revision
-        id: test-data-revision
-        run: echo "id=$(grep -oP 'REVISION="\K[^"]+' download_data_for_tests.sh)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache test data
-        id: cache-test-data
-        uses: actions/cache@v6
+      - uses: actions/download-artifact@v4
         with:
+          name: test-data
           path: tests/system/data
-          key: hf-test-data-${{ steps.test-data-revision.outputs.id }}
-
-      - name: Download test data from Hugging Face
-        if: steps.cache-test-data.outputs.cache-hit != 'true'
-        run: bash download_data_for_tests.sh
 
       - name: Run tests
         env:
