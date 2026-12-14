@@ -142,9 +142,9 @@ def bin_by_time(
             duration of each time bin.
         window_alignement (Literal["center", "left", "right"]): Determines how the time windows are aligned.
             Defaults to "center".
-            * "center": The time bin represents the center of the window.
-            * "left": The time bin represents the left (start) of the window.
-            * "right": The time bin represents the right (end) of the window.
+            * "center": The time bin represents the center of the window, `[t - cadence/2, t + cadence/2)`.
+            * "left": The time bin represents the left (start) of the window, `[t, t + cadence)`.
+            * "right": The time bin represents the right (end) of the window, `[t - cadence, t)`.
         start_time (datetime | None): Optional. A `datetime.datetime` object specifying the
             start time for binning. If None, the start time of `time_variable`
             is used.
@@ -265,12 +265,14 @@ def _create_binned_time_and_bins(
             current_time = time_bins[-1] + time_binning_cadence.total_seconds()
             time_bins.append(current_time)
     elif window_alignement == "left":
-        time_bins = [binned_time[0] - time_binning_cadence.total_seconds()]
+        # the time stamp is the start of its window: [t, t + cadence)
+        time_bins = [binned_time[0]]
         for _ in range(num_steps):
             current_time = time_bins[-1] + time_binning_cadence.total_seconds()
             time_bins.append(current_time)
     elif window_alignement == "right":
-        time_bins = [binned_time[0]]
+        # the time stamp is the end of its window: [t - cadence, t)
+        time_bins = [binned_time[0] - time_binning_cadence.total_seconds()]
         for _ in range(num_steps):
             current_time = time_bins[-1] + time_binning_cadence.total_seconds()
             time_bins.append(current_time)

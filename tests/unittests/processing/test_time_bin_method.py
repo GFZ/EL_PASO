@@ -192,6 +192,35 @@ def test_bin_by_time_rejects_size_mismatch() -> None:
 
 
 @pytest.mark.standard
+@pytest.mark.parametrize(
+    ("window_alignement", "expected"),
+    [
+        # 60 s bins labelled 0, 60 and 120 s; data at 10, 70 and 130 s
+        ("center", [1.0, 2.0, 3.0]),  # [t - 30 s, t + 30 s)
+        ("left", [1.0, 2.0, 3.0]),  # [t, t + 60 s): the label is the start of the window
+        ("right", [np.nan, 1.0, 2.0]),  # [t - 60 s, t): the label is the end of the window
+    ],
+)
+def test_bin_by_time_window_alignment(window_alignement: str, expected: list[float]) -> None:
+    t0 = _T0.timestamp()
+    time_var = _time_variable([t0 + 10, t0 + 70, t0 + 130])
+    variables = {"Flux": ep.Variable(original_unit=u.dimensionless_unscaled, data=np.array([1.0, 2.0, 3.0]))}
+
+    new_time = ep.processing.bin_by_time(
+        time_var,
+        variables,
+        {"Flux": TimeBinMethod.Mean},
+        timedelta(minutes=1),
+        window_alignement=window_alignement,  # ty:ignore[invalid-argument-type]
+        start_time=_T0,
+        end_time=_T0 + timedelta(minutes=3),
+    )
+
+    np.testing.assert_array_equal(new_time.get_data(ep.units.posixtime) - t0, [0.0, 60.0, 120.0])
+    np.testing.assert_array_equal(variables["Flux"].get_data(), expected)
+
+
+@pytest.mark.standard
 def test_bin_by_time_rejects_invalid_window_alignment() -> None:
     t0 = _T0.timestamp()
     time_var = _time_variable([t0, t0 + 60, t0 + 120])
