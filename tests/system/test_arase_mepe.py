@@ -3,7 +3,6 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-import shutil
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -13,6 +12,8 @@ import el_paso as ep
 import pytest
 from el_paso.dataset import GFZDataSet
 from el_paso.recipes.arase import process_arase_mepe
+
+from tests.system.helpers import RAW_DATA, REFERENCE_DATA, assert_matches_reference
 
 
 @pytest.mark.parametrize("mag_field", ["T89", "TS04"])
@@ -32,7 +33,7 @@ def test_arase_mepe_snapshot(
         start_time,
         end_time,
         mag_field=mag_field,
-        raw_data_path=Path(__file__).parent / "data" / "raw",
+        raw_data_path=RAW_DATA,
         processed_data_path=processed_data_path,
         num_cores=32,
         bin_cadence=timedelta(hours=1),
@@ -52,42 +53,16 @@ def test_arase_mepe_snapshot(
     )
     assert out_path.exists(), "File did not get written!"
 
-    arase_proc = GFZDataSet(
-        ep.saving_strategies.MonthlyRBStrategy(
-            tmpdir, "ARASE", "arase", "mepe", mag_field, data_standard=ep.data_standards.GFZStandard(), file_format="nc"
+    assert_matches_reference(
+        GFZDataSet,
+        lambda path: ep.saving_strategies.MonthlyRBStrategy(
+            path, "ARASE", "arase", "mepe", mag_field, data_standard=ep.data_standards.GFZStandard(), file_format="nc"
         ),
-        start_time=start_time,
-        end_time=end_time,
+        processed_data_path,
+        start_time,
+        end_time,
+        renew_solution=renew_solution,
     )
-
-    if renew_solution:
-        # Copy every output file this strategy produces, so a strategy that later gains
-        # more output groups stays covered.
-        # get_file_path() needs the strategy's own rounded interval (e.g. full-month bounds for
-        # MonthlyRBStrategy), not the raw start_time/end_time, to compute the correct file name.
-        dest_dir = Path(__file__).parent / "data" / "processed" / "ARASE" / "arase" / "mepe"
-        dest_dir.mkdir(parents=True, exist_ok=True)
-        interval_start, interval_end = arase_proc.saving_strategy.get_time_intervals_to_save(start_time, end_time)[0]
-        for output_file in arase_proc.saving_strategy.output_files:
-            src_path = arase_proc.saving_strategy.get_file_path(interval_start, interval_end, output_file)
-            if src_path.exists():
-                shutil.copy(src_path, dest_dir)
-
-    arase_true = GFZDataSet(
-        ep.saving_strategies.MonthlyRBStrategy(
-            Path(__file__).parent / "data" / "processed",
-            "Arase",
-            "arase",
-            "mepe",
-            mag_field,
-            ep.data_standards.GFZStandard(),
-            "nc",
-        ),
-        start_time=start_time,
-        end_time=end_time,
-    )
-
-    arase_true.assert_equal(arase_proc)
 
 
 @pytest.mark.visual
@@ -100,7 +75,7 @@ def test_arase_mepe_plot_default(mag_field: str, plot_default: Callable[..., Non
     plot_default(
         "arase",
         "mepe",
-        Path(__file__).parent / "data" / "processed",
+        REFERENCE_DATA,
         start_time,
         end_time,
         "--mag-field",

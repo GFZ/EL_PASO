@@ -3,7 +3,6 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-import shutil
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -12,6 +11,8 @@ import el_paso as ep
 import pytest
 from el_paso.dataset import DataSet
 from el_paso.recipes.poes import process_poes_meped_electron, process_poes_ted_electron
+
+from tests.system.helpers import RAW_DATA, REFERENCE_DATA, assert_matches_reference
 
 
 @pytest.mark.standard
@@ -30,7 +31,7 @@ def test_poes_ted_electron(
         start_time=start_time,
         end_time=end_time,
         satellite="metop1",
-        raw_data_path=Path(__file__).parent / "data" / "raw",
+        raw_data_path=RAW_DATA,
         processed_data_path=processed_data_path,
         num_cores=32,
         calculate_Lstar=True,
@@ -47,57 +48,16 @@ def test_poes_ted_electron(
     )
     assert out_path.exists()
 
-    poes_proc = DataSet(
-        start_time=start_time,
-        end_time=end_time,
-        saving_strategy=ep.saving_strategies.DailyLEORBStrategy(
-            tmpdir,
-            "POES",
-            "metop1",
-            "ted",
-            "T89",
-            data_standard=ep.data_standards.GFZStandard(),
-            file_format="nc",
+    assert_matches_reference(
+        DataSet,
+        lambda path: ep.saving_strategies.DailyLEORBStrategy(
+            path, "POES", "metop1", "ted", "T89", data_standard=ep.data_standards.GFZStandard(), file_format="nc"
         ),
+        processed_data_path,
+        start_time,
+        end_time,
+        renew_solution=renew_solution,
     )
-
-    if renew_solution:
-        # Copy every output file this strategy produces, so a strategy that later gains
-        # more output groups stays covered.
-        # get_file_path() needs the strategy's own rounded interval, not the raw start_time/end_time,
-        # to compute the correct file name.
-        dest_dir = (
-            Path(__file__).parent
-            / "data"
-            / "processed"
-            / "POES"
-            / "metop1"
-            / "ted"
-            / f"{start_time:%Y}"
-            / f"{start_time:%m}"
-        )
-        dest_dir.mkdir(parents=True, exist_ok=True)
-        interval_start, interval_end = poes_proc.saving_strategy.get_time_intervals_to_save(start_time, end_time)[0]
-        for output_file in poes_proc.saving_strategy.output_files:
-            src_path = poes_proc.saving_strategy.get_file_path(interval_start, interval_end, output_file)
-            if src_path.exists():
-                shutil.copy(src_path, dest_dir)
-
-    poes_true = DataSet(
-        start_time=start_time,
-        end_time=end_time,
-        saving_strategy=ep.saving_strategies.DailyLEORBStrategy(
-            Path(__file__).parent / "data" / "processed",
-            "POES",
-            "metop1",
-            "ted",
-            "T89",
-            data_standard=ep.data_standards.GFZStandard(),
-            file_format="nc",
-        ),
-    )
-
-    poes_proc.assert_equal(poes_true)
 
 
 @pytest.mark.standard
@@ -117,7 +77,7 @@ def test_poes_meped_electron(
         start_time=start_time,
         end_time=end_time,
         satellite="noaa18",
-        raw_data_path=Path(__file__).parent / "data" / "raw",
+        raw_data_path=RAW_DATA,
         processed_data_path=processed_data_path,
         num_cores=32,
     )
@@ -133,57 +93,16 @@ def test_poes_meped_electron(
     )
     assert out_path.exists()
 
-    poes_proc = DataSet(
-        start_time=start_time,
-        end_time=end_time,
-        saving_strategy=ep.saving_strategies.DailyLEORBStrategy(
-            tmpdir,
-            "POES",
-            "noaa18",
-            "meped",
-            "T89",
-            data_standard=ep.data_standards.GFZStandard(),
-            file_format="nc",
+    assert_matches_reference(
+        DataSet,
+        lambda path: ep.saving_strategies.DailyLEORBStrategy(
+            path, "POES", "noaa18", "meped", "T89", data_standard=ep.data_standards.GFZStandard(), file_format="nc"
         ),
+        processed_data_path,
+        start_time,
+        end_time,
+        renew_solution=renew_solution,
     )
-
-    if renew_solution:
-        # Copy every output file this strategy produces, so a strategy that later gains
-        # more output groups stays covered.
-        # get_file_path() needs the strategy's own rounded interval, not the raw start_time/end_time,
-        # to compute the correct file name.
-        dest_dir = (
-            Path(__file__).parent
-            / "data"
-            / "processed"
-            / "POES"
-            / "noaa18"
-            / "meped"
-            / f"{start_time:%Y}"
-            / f"{start_time:%m}"
-        )
-        dest_dir.mkdir(parents=True, exist_ok=True)
-        interval_start, interval_end = poes_proc.saving_strategy.get_time_intervals_to_save(start_time, end_time)[0]
-        for output_file in poes_proc.saving_strategy.output_files:
-            src_path = poes_proc.saving_strategy.get_file_path(interval_start, interval_end, output_file)
-            if src_path.exists():
-                shutil.copy(src_path, dest_dir)
-
-    poes_true = DataSet(
-        start_time=start_time,
-        end_time=end_time,
-        saving_strategy=ep.saving_strategies.DailyLEORBStrategy(
-            Path(__file__).parent / "data" / "processed",
-            "POES",
-            "noaa18",
-            "meped",
-            "T89",
-            data_standard=ep.data_standards.GFZStandard(),
-            file_format="nc",
-        ),
-    )
-
-    poes_proc.assert_equal(poes_true)
 
 
 @pytest.mark.visual
@@ -193,6 +112,4 @@ def test_poes_plot_default(recipe: str, satellite: str, plot_default: Callable[.
     start_time = datetime(2013, 9, 8, tzinfo=timezone.utc)
     end_time = start_time + timedelta(hours=4)
 
-    plot_default(
-        "poes", recipe, Path(__file__).parent / "data" / "processed", start_time, end_time, "--satellite", satellite
-    )
+    plot_default("poes", recipe, REFERENCE_DATA, start_time, end_time, "--satellite", satellite)

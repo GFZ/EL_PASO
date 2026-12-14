@@ -3,7 +3,6 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-import shutil
 import typing
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
@@ -13,6 +12,8 @@ import pytest
 from el_paso.dataset import DataSet
 from el_paso.recipes.model import lcds_strategy, process_lcds
 from el_paso.typing import MagneticFieldLiteral
+
+from tests.system.helpers import REFERENCE_DATA, assert_matches_reference
 
 # Aliases share an IRBEM kext with a tested model: TS05 and T04s with TS04, OP77Q with OP77
 MAG_FIELDS = [
@@ -50,18 +51,15 @@ def test_lcds(
     out_path = proc_strategy.get_file_path(interval_start, interval_end, proc_strategy.output_files[0])
     assert out_path.exists(), "Output path does not exist!"
 
-    true_data_path = Path(__file__).parent / "data" / "processed" / "LCDS"
-
-    if renew_solution:
-        true_data_path.mkdir(parents=True, exist_ok=True)
-        shutil.copy(out_path, true_data_path)
-
-    lcds_proc = DataSet(start_time=start_time, end_time=end_time, saving_strategy=proc_strategy)
-    lcds_true = DataSet(
-        start_time=start_time, end_time=end_time, saving_strategy=lcds_strategy(true_data_path, mag_field)
+    assert_matches_reference(
+        DataSet,
+        lambda path: lcds_strategy(path, mag_field),
+        processed_data_path,
+        start_time,
+        end_time,
+        renew_solution=renew_solution,
+        reference_path=REFERENCE_DATA / "LCDS",
     )
-
-    lcds_proc.assert_equal(lcds_true)
 
 
 @pytest.mark.visual
@@ -74,7 +72,7 @@ def test_lcds_plot_default(mag_field: MagneticFieldLiteral, plot_default: Callab
     plot_default(
         "model",
         "lcds",
-        Path(__file__).parent / "data" / "processed" / "LCDS",
+        REFERENCE_DATA / "LCDS",
         start_time,
         end_time,
         "--mag-field",
