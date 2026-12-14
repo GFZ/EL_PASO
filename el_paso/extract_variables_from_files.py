@@ -391,28 +391,30 @@ def _extract_data_from_files(
         for info in extraction_infos:
             key = info.name_or_column
 
+            new_value = new_data[key]
             if info.np_dtype is not None:
-                variable_data[key] = variable_data[key].astype(info.np_dtype)
+                # cast each file's data before merging, so every file (including the last) gets the requested dtype
+                new_value = np.asarray(new_value).astype(info.np_dtype)
 
             if variable_data[key].size == 0:
-                variable_data[key] = new_data[key]
+                variable_data[key] = new_value
 
             elif info.is_time_dependent:
                 logger.debug(f"Concatenating data for {key} ...")
-                variable_data[key] = np.concatenate((variable_data[key], new_data[key]), axis=0)
+                variable_data[key] = np.concatenate((variable_data[key], new_value), axis=0)
 
             elif np.issubdtype(variable_data[key].dtype, np.number) and np.any(np.isnan(variable_data[key])):
                 logger.debug(f"Found NaNs in non-time-dependent variable {key}. Trying to fill with next file ...")
 
-                if variable_data[key].shape != new_data[key].shape:
+                if variable_data[key].shape != new_value.shape:
                     logger.warning(
                         "Enountered size missmatch in non-time dependent variable: previous files: "
-                        f"{variable_data[key].shape}, this file {new_data[key].shape}"
+                        f"{variable_data[key].shape}, this file {new_value.shape}"
                     )
                     continue
 
                 nan_idx = np.isnan(variable_data[key])
-                variable_data[key][nan_idx] = new_data[key][nan_idx]
+                variable_data[key][nan_idx] = new_value[nan_idx]
 
     return variable_data
 

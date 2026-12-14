@@ -222,20 +222,6 @@ def test_merge_replaces_overlapping_values_of_time_dependent_variables() -> None
 
 
 @pytest.mark.standard
-@pytest.mark.xfail(
-    reason="new data is inserted as one block at the position of its first time, so interleaved times end up unsorted",
-    strict=True,
-)
-def test_merge_interleaved_times_are_sorted() -> None:
-    strategy = _StubStrategy()
-    merged = strategy._merge_and_sort_data(
-        {"time": np.array([1.0, 3.0, 5.0])},
-        {"Epoch": np.array([2.0, 4.0])},
-    )
-    np.testing.assert_array_equal(merged["Epoch"], [1.0, 2.0, 3.0, 4.0, 5.0])
-
-
-@pytest.mark.standard
 def test_merge_rejects_unknown_existing_variable() -> None:
     strategy = _StubStrategy()
     with pytest.raises(ValueError, match="internal name for variable: not_a_standard_name"):

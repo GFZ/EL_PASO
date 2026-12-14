@@ -255,10 +255,6 @@ def test_non_time_dependent_shape_mismatch_keeps_first_file(tmp_path: Path, capl
 
 
 @pytest.mark.standard
-@pytest.mark.xfail(
-    reason="np_dtype casts the data collected so far before the current file is added, so the last file is never cast",
-    strict=True,
-)
 def test_np_dtype_is_applied(tmp_path: Path) -> None:
     files = [
         _write_h5(tmp_path / "a.h5", {"Counts": np.array([1.5, 2.5])}),
@@ -270,6 +266,17 @@ def test_np_dtype_is_applied(tmp_path: Path) -> None:
 
     assert data["Counts"].dtype == np.int64
     np.testing.assert_array_equal(data["Counts"], [1, 2, 3])
+
+
+@pytest.mark.standard
+def test_np_dtype_is_applied_to_a_single_file(tmp_path: Path) -> None:
+    files = [_write_h5(tmp_path / "a.h5", {"Counts": np.array([1.5, 2.5])})]
+    infos = [ExtractionInfo("Counts", u.dimensionless_unscaled, np_dtype=np.int32)]
+
+    data = _extract_data_from_files(files, infos, None, None, None)
+
+    assert data["Counts"].dtype == np.int32
+    np.testing.assert_array_equal(data["Counts"], [1, 2])
 
 
 @pytest.mark.standard
