@@ -98,10 +98,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache-suffix: irbem-portable
 
-      # The macOS runner image ships gfortran-NN from Homebrew; IRBEM's osx64 makefile picks the newest one.
       - name: Install dependencies
         run: |
           uv sync
+          uv pip install coveralls coverage pytest-cov
 
       - uses: actions/download-artifact@v4
         with:
