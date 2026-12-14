@@ -63,6 +63,12 @@ def enable_downloads(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("EL_PASO_SKIP_DOWNLOAD", raising=False)
 
 
+@pytest.fixture
+def disable_downloads(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Set EL_PASO_SKIP_DOWNLOAD for tests that write their own raw input files and must never download any."""
+    monkeypatch.setenv("EL_PASO_SKIP_DOWNLOAD", "1")
+
+
 _DEFAULT_PORTS_BY_SCHEME = {"https": 443, "http": 80, "ftp": 21}
 
 

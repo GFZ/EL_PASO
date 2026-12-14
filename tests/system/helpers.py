@@ -30,6 +30,9 @@ RAW_DATA = DATA_PATH / "raw"
 REFERENCE_DATA = DATA_PATH / "processed"
 """Reference outputs the processed data is compared against."""
 
+SYNTHETIC_REFERENCE_DATA = DATA_PATH / "synthetic"
+"""Reference outputs of the tests that run recipes on synthetic input files (see `tests.system.synthetic`)."""
+
 
 def assert_matches_reference(
     dataset_class: type[DataSet],
