@@ -16,11 +16,15 @@ from el_paso.dataset import DataSet
 from el_paso.recipes.arase import (
     arase_hep_h_strategy,
     arase_hep_l_strategy,
+    arase_mepe_strategy,
     arase_pwe_densities_strategy,
     arase_xep_realtime_strategy,
+    arase_xep_strategy,
     process_arase_hep_h,
     process_arase_hep_l,
+    process_arase_mepe,
     process_arase_pwe_density,
+    process_arase_xep,
     process_arase_xep_real_time,
 )
 
@@ -124,6 +128,41 @@ def _write_hep_h_input(raw_data_path: Path) -> None:
     _write_orbit_l3_t89(raw_data_path)
 
 
+def _write_mepe_input(raw_data_path: Path) -> None:
+    """One MEP-e Level 3 pitch-angle file with 8 s spectra, and the Level 2 orbit.
+
+    As in the real files, the energies are descending and the highest one appears twice; the recipe drops one of them.
+    """
+    timestamps = sample_times(START_TIME, DURATION, timedelta(seconds=8))
+    energy = np.geomspace(87.5, 7.0, 15)
+    energy = np.concatenate(([energy[0]], energy))
+    flux = power_law_spectrum(timestamps, energy, flux_at_e0=1e6, e0=10.0, index=2.5)
+    flux = flux[:, :, np.newaxis] * (np.sin(np.radians(PITCH_ANGLES)) ** 1.5)[np.newaxis, np.newaxis, :]
+    flux[150:200, 5, :] = -1.0  # background subtracted to below zero, removed by the threshold after binning
+    flux[300:350, 8, 3] = np.nan  # fill value
+    write_cdf(
+        raw_data_path / f"erg_mepe_l3_pa_{START_TIME:%Y%m%d}_v01_01.cdf",
+        {"epoch": timestamps, "FEDU": flux, "FEDU_Energy": energy, "FEDU_Alpha": PITCH_ANGLES},
+        tt2000_variables=frozenset({"epoch"}),
+    )
+    _write_orbit_l2(raw_data_path / f"erg_orb_l2_{START_TIME:%Y%m%d}_v05.cdf")
+
+
+def _write_xep_input(raw_data_path: Path) -> None:
+    """One XEP Level 2 omnidirectional flux file with 8 s spectra in 9 channels, and the Level 2 orbit."""
+    timestamps = sample_times(START_TIME, DURATION, timedelta(seconds=8))
+    edges = np.array([500.0, 600.0, 800.0, 1000.0, 1200.0, 1500.0, 1800.0, 2200.0, 2800.0, 3500.0])
+    flux = power_law_spectrum(timestamps, np.sqrt(edges[:-1] * edges[1:]), flux_at_e0=10.0, e0=500.0, index=3.0)
+    flux[150:200, 6] = -1.0  # background subtracted to below zero, removed by the threshold after binning
+    flux[300:350, 2] = np.nan  # fill value
+    write_cdf(
+        raw_data_path / f"erg_xep_l2_omniflux_{START_TIME:%Y%m%d}_v01_00.cdf",
+        {"Epoch": timestamps, "FEDO_SSD": flux, "FEDO_SSD_Energy": np.vstack((edges[:-1], edges[1:]))},
+        tt2000_variables=frozenset({"Epoch"}),
+    )
+    _write_orbit_l2(raw_data_path / f"erg_orb_l2_{START_TIME:%Y%m%d}_v05.cdf")
+
+
 def _write_pwe_input(raw_data_path: Path) -> None:
     """One PWE HFA Level 3 file with 1 min densities falling from 100 to 50 cm^-3, and the Level 2 orbit."""
     timestamps = sample_times(START_TIME, DURATION, timedelta(minutes=1))
@@ -181,12 +220,29 @@ def _write_xep_realtime_input(raw_data_path: Path) -> None:
             id="hep_h_level_3_orbit",
         ),
         pytest.param(
+            process_arase_mepe,
+            arase_mepe_strategy,
+            _write_mepe_input,
+            MAG_FIELD_BY_RECIPE["arase_mepe"],
+            {"save_strategy": "netcdf", "use_level_3_orbit_data": False},
+            id="mepe_level_2_orbit",
+        ),
+        pytest.param(
             process_arase_pwe_density,
             arase_pwe_densities_strategy,
             _write_pwe_input,
             MAG_FIELD_BY_RECIPE["arase_pwe_densities"],
             {},
             id="pwe_densities",
+        ),
+        pytest.param(
+            process_arase_xep,
+            arase_xep_strategy,
+            _write_xep_input,
+            MAG_FIELD_BY_RECIPE["arase_xep"],
+            {"use_level_3_orbit_data": False},
+            id="xep_level_2_orbit",
+            marks=pytest.mark.minimal,
         ),
         pytest.param(
             process_arase_xep_real_time,
@@ -231,4 +287,24 @@ def test_arase_synthetic(  # noqa: PLR0913
         END_TIME,
         renew_solution=renew_solution,
         reference_path=SYNTHETIC_REFERENCE_DATA,
+    )
+
+
+@pytest.mark.visual
+@pytest.mark.parametrize(
+    ("recipe", "mag_field"),
+    [("mepe", MAG_FIELD_BY_RECIPE["arase_mepe"]), ("xep", MAG_FIELD_BY_RECIPE["arase_xep"])],
+)
+def test_arase_plot_default_synthetic(recipe: str, mag_field: str, plot_default: Callable[..., None]) -> None:
+    """Save the default figure of `el-paso plot arase <recipe>` for the synthetic reference data. Check it by eye."""
+    plot_default(
+        "arase",
+        recipe,
+        SYNTHETIC_REFERENCE_DATA,
+        START_TIME,
+        END_TIME,
+        "--mag-field",
+        mag_field,
+        "--save-strategy",
+        "netcdf",
     )

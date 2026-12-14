@@ -41,10 +41,12 @@ MAG_FIELD_BY_RECIPE: dict[str, MagneticFieldLiteral] = {
     "probav_ept_protons": "OP77",
     "arase_hep_l": "Dip",
     "arase_hep_h": "T89",
+    "arase_mepe": "OP77",
     "arase_pwe_densities": "T01",
+    "arase_xep": "T96",
     "arase_xep_realtime": "T01s",
 }
-"""Magnetic field model of each synthetic test. Every distinct IRBEM model is used by two recipes, T89 by three.
+"""Magnetic field model of each synthetic test. Every distinct IRBEM model is used by two or three recipes.
 
 TS05 and T04s are aliases of TS04, and OP77Q of OP77, so they are not used. ``arase_hep_h`` reads the field
 quantities from the Arase Level 3 orbit files, which only exist for OP77Q, T89 and TS04.
