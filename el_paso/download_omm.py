@@ -27,13 +27,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _SPACETRACK_BASE_URL = "https://www.space-track.org"
-_SPACETRACK_LOGIN_URL = f"{_SPACETRACK_BASE_URL}/ajaxauth/login"
-_SPACETRACK_QUERY_URL = f"{_SPACETRACK_BASE_URL}/basicspacedata/query"
 _SPACETRACK_TIMEOUT_SECONDS = 60
-_SPACETRACK_RATE_LIMIT_STATUS = 429
-_SPACETRACK_DEFAULT_RETRY_AFTER_SECONDS = 60.0
-_SPACETRACK_MAX_RETRIES = 3
-
 _QUERY_DATETIME_FORMAT = "%Y-%m-%d"
 
 # How far back to look for the nearest preceding elset in "individual instant" mode. Satellites
@@ -109,7 +103,7 @@ def _login_spacetrack(username: str, password: str) -> requests.Session:
     """
     session = requests.Session()
     response = session.post(
-        _SPACETRACK_LOGIN_URL,
+        f"{_SPACETRACK_BASE_URL}/ajaxauth/login",
         data={"identity": username, "password": password},
         timeout=_SPACETRACK_TIMEOUT_SECONDS,
     )
@@ -125,11 +119,11 @@ def _get_with_retry(session: requests.Session, url: str) -> requests.Response:
     """GET `url`, backing off on Space-Track's 429 (rate limit: 30/min, 300/hr per its docs)."""
     response = session.get(url, timeout=_SPACETRACK_TIMEOUT_SECONDS)
 
-    for _ in range(_SPACETRACK_MAX_RETRIES):
-        if response.status_code != _SPACETRACK_RATE_LIMIT_STATUS:
+    for _ in range(3):
+        if response.status_code != 429:
             return response
 
-        wait_seconds = float(response.headers.get("Retry-After", _SPACETRACK_DEFAULT_RETRY_AFTER_SECONDS))
+        wait_seconds = float(response.headers.get("Retry-After", 60))
         logger.warning(f"Space-Track rate limit hit, waiting {wait_seconds:.0f}s before retrying: {url}")
         time.sleep(wait_seconds)
         response = session.get(url, timeout=_SPACETRACK_TIMEOUT_SECONDS)
@@ -144,7 +138,7 @@ def _build_gp_history_url(norad_ids: Sequence[int], query_suffix: str) -> str:
     NORAD_CAT_IDs in one request) rather than issuing one query per satellite.
     """
     ids_str = ",".join(str(norad_id) for norad_id in norad_ids)
-    return f"{_SPACETRACK_QUERY_URL}/class/gp_history/NORAD_CAT_ID/{ids_str}/{query_suffix}"
+    return f"{_SPACETRACK_BASE_URL}/basicspacedata/query/class/gp_history/NORAD_CAT_ID/{ids_str}/{query_suffix}"
 
 
 def _parse_omm_xml(xml_content: str) -> list[dict[str, str]]:
@@ -219,6 +213,66 @@ def _target_path(
     return base / fill_str_template_with_time(file_name_stem, time)
 
 
+def _load_celestrak_active_csv(cache_path: Path) -> list[dict[str, str]]:
+    """Return every record of CelesTrak's "active" GP catalog, re-downloading it at most every 2 hours.
+
+    The whole catalog is cached at `cache_path`, not only the satellites that were asked for, so
+    later calls for other satellites are served from the same file. If the download fails and an
+    older cache exists, the stale cache is used instead.
+    """
+    cache_is_fresh = cache_path.exists() and datetime.now(timezone.utc) - datetime.fromtimestamp(
+        cache_path.stat().st_mtime, timezone.utc
+    ) < timedelta(hours=2.1)
+
+    if not cache_is_fresh:
+        try:
+            response = requests.get("https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=csv", timeout=60)
+            response.raise_for_status()
+        except requests.exceptions.RequestException:
+            if not cache_path.exists():
+                raise
+            logger.warning(f"Could not download the CelesTrak catalog, using the stale cache: {cache_path}")
+        else:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            cache_path.write_text(response.text)
+            logger.info(f"Downloaded CelesTrak active catalog: {cache_path}")
+    else:
+        logger.info(f"Using cached CelesTrak active catalog (younger than 2 hours): {cache_path}")
+
+    with cache_path.open(newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def _download_omm_realtime(
+    norad_ids: list[int],
+    now: datetime,
+    save_path: Path,
+    file_name_stem: str,
+    *,
+    sort_raw_files_by_time: bool,
+) -> None:
+    """Write the current element set of each NORAD ID, taken from CelesTrak's cached "active" catalog."""
+    records = _load_celestrak_active_csv(save_path / "celestrak_active.csv")
+    records_by_norad_id = {record["NORAD_CAT_ID"]: record for record in records if record.get("NORAD_CAT_ID")}
+
+    for norad_id in norad_ids:
+        record = records_by_norad_id.get(str(norad_id))
+
+        if record is None:
+            logger.warning(f"NORAD ID {norad_id} not found in the CelesTrak active catalog.")
+            continue
+
+        object_dir = _sanitize_object_name(record.get("OBJECT_NAME", str(norad_id)))
+        target_path = _target_path(
+            save_path, object_dir, file_name_stem, now, sort_raw_files_by_time=sort_raw_files_by_time
+        )
+
+        # Always rewritten, since the current element set changes while the file name (a date) does not.
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        _write_omm_csv([record], target_path)
+        logger.info(f"Written successfully: {target_path}")
+
+
 def _download_omm_instant(
     norad_ids: list[int],
     target_time: datetime,
@@ -282,7 +336,17 @@ def download_omm(
     sort_raw_files_by_time: bool = False,
     skip_existing: bool = True,
 ) -> None:
-    """Download Orbit Mean-Elements Message (OMM) data from Space-Track for one or more NORAD IDs.
+    """Download Orbit Mean-Elements Message (OMM) data for one or more NORAD IDs.
+
+    Two sources are used depending on the arguments:
+
+    - Real-time (neither `start_time` nor `end_time` given): the current element sets come from
+      CelesTrak's "active" catalog. The whole catalog is downloaded once and cached as
+      `celestrak_active.csv` in `save_path`, then re-downloaded at most every 2 hours (CelesTrak only
+      updates it that often). The requested NORAD IDs are filtered out of it. No credentials are
+      needed.
+    - Historical (`start_time` given, with or without `end_time`): the data comes from Space-Track,
+      which requires credentials.
 
     Every requested NORAD ID is queried together in a single combined request per call, as
     Space-Track's own documentation asks (querying satellites individually is discouraged and
@@ -295,18 +359,18 @@ def download_omm(
         norad_ids (str): Comma-separated NORAD catalog ID(s) to download OMM data for, e.g.
             "25544" or "25544,41859".
         start_time (datetime | None, optional): Start of the time range to download. If `end_time` is None, this is
-            instead treated as the single instant to fetch the nearest preceding element set for. If not given,
-            today's date at 00:00:00 UTC is used.
+            instead treated as the single instant to fetch the nearest preceding element set for. If neither
+            `start_time` nor `end_time` is given, the current element sets are fetched from CelesTrak (real-time).
         end_time (datetime | None, optional): End of the time range to download. If None,
             `start_time` is treated as an individual instant: the most recent element set with an
             EPOCH strictly before `start_time` is downloaded. Defaults to None.
         save_path (str | Path, optional): Base directory the per-satellite subdirectories and
-            parsed CSV files are written under. Defaults to "./OMM".
+            parsed CSV files (and the cached CelesTrak catalog) are written under. Defaults to "./OMM".
         file_name_stem (str, optional): Time-templated file name (see `fill_str_template_with_time`)
             for each chunk's output file, joined onto `save_path`/<satellite>. Defaults to
             "omm_YYYYMMDD.csv".
-        username (str | None, optional): Space-Track username. If None, read from the
-            `SPACETRACK_USER` environment variable. Defaults to None.
+        username (str | None, optional): Space-Track username (historical mode only). If
+            None, read from the `SPACETRACK_USER` environment variable. Defaults to None.
         password (str | None, optional): Space-Track password. If None, read from the
             `SPACETRACK_PASS` environment variable. Defaults to None.
         sort_raw_files_by_time (bool, optional): If True, creates subdirectories for each year and
@@ -314,21 +378,35 @@ def download_omm(
             written directly under it.
         skip_existing (bool, optional): If True, skip writing (but not querying, since every
             requested satellite is fetched together in one request either way) a satellite/chunk's
-            output file if it already exists. Defaults to True.
+            output file if it already exists. Has no effect in real-time mode, which always rewrites the
+            files. Defaults to True.
 
     Raises:
-        ValueError: If `norad_ids` is empty, if `username`/`password` is not provided and not
-            available via the `SPACETRACK_USER`/`SPACETRACK_PASS` environment variables, if
-            Space-Track login fails, or if `end_time` is not None and not after `start_time`.
+        ValueError: If `norad_ids` is empty, or if `end_time` is not None and not after `start_time`.
+            In historical mode (`start_time` or `end_time` given) it is also raised if
+            `username`/`password` is not provided and not available via the
+            `SPACETRACK_USER`/`SPACETRACK_PASS` environment variables, or if Space-Track login fails.
+        requests.exceptions.RequestException: In real-time mode, if the CelesTrak catalog cannot be
+            downloaded and no cached copy exists.
     """
-    username, password = _spacetrack_credentials(username, password)
     norad_id_list = _parse_norad_ids(norad_ids)
+    save_path = Path(save_path)
 
-    if not start_time:
+    if start_time is None and end_time is None:
+        _download_omm_realtime(
+            norad_id_list,
+            datetime.now(timezone.utc),
+            save_path,
+            file_name_stem,
+            sort_raw_files_by_time=sort_raw_files_by_time,
+        )
+        return
+
+    if start_time is None:
         start_time = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
 
+    username, password = _spacetrack_credentials(username, password)
     start_time = enforce_utc_timezone(start_time)
-    save_path = Path(save_path)
 
     if end_time is None:
         _download_omm_instant(
