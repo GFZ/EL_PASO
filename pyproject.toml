@@ -109,6 +109,7 @@ dev = [
     "ruff",
     "pre-commit",
     "reuseify",
+    "click>=8.1",
     "coverage>=7.14.0",
     "pytest>=9.0.2",
     "pytest-timeout>=2.3",

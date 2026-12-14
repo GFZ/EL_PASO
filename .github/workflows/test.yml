@@ -146,7 +146,8 @@ jobs:
       - name: Install the lowest allowed versions of the direct dependencies
         run: |
           uv venv
-          uv pip install --resolution lowest-direct -e . "pytest>=9.0.2" "pytest-timeout>=2.3"
+          # The test tools are not in [project.dependencies]; give them a floor so "lowest" does not pick ancient releases.
+          uv pip install --resolution lowest-direct -e . "pytest>=9.0.2" "pytest-timeout>=2.3" "click>=8.1"
           uv pip list
 
       - name: Get test data revision
