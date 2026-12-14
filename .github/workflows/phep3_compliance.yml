@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 GFZ Helmholtz Centre for Geosciences
+# SPDX-FileContributor: Bernhard Haas
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# Checks pyproject.toml against PHEP 3, PyHC's Python and upstream package support policy:
+# https://github.com/heliophysicsPy/standards/blob/main/pheps/phep-0003.md
+name: PHEP 3 Compliance
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  # The support windows move with time, so check every quarter even without code changes.
+  schedule:
+    - cron: "0 6 1 1,4,7,10 *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  phep3:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: heliophysicsPy/pyhc-actions/phep3-compliance@v1
