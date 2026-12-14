@@ -3,7 +3,6 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-import shutil
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -11,6 +10,8 @@ import el_paso as ep
 import pytest
 from el_paso.dataset import GFZDataSet
 from el_paso.recipes.rbsp import process_rbsp_hope_electrons
+
+from tests.system.helpers import RAW_DATA, assert_matches_reference
 
 
 @pytest.mark.standard
@@ -30,7 +31,7 @@ def test_rbsp_hope_electrons(
         end_time=end_time,
         satellite="a",
         mag_field="T89",
-        raw_data_path=Path(__file__).parent / "data" / "raw",
+        raw_data_path=RAW_DATA,
         processed_data_path=processed_data_path,
         num_cores=32,
         save_strategy="netcdf",
@@ -44,35 +45,13 @@ def test_rbsp_hope_electrons(
     )
     assert out_path.exists()
 
-    if renew_solution:
-        shutil.copy(out_path, Path(__file__).parent / "data" / "processed" / "RBSP" / "rbspa" / "hope")
-
-    rbsp_proc = GFZDataSet(
-        start_time=start_time,
-        end_time=end_time,
-        saving_strategy=ep.saving_strategies.MonthlyRBStrategy(
-            tmpdir,
-            "RBSP",
-            "rbspa",
-            "hope",
-            "T89",
-            data_standard=ep.data_standards.GFZStandard(),
-            file_format="nc",
+    assert_matches_reference(
+        GFZDataSet,
+        lambda path: ep.saving_strategies.MonthlyRBStrategy(
+            path, "RBSP", "rbspa", "hope", "T89", data_standard=ep.data_standards.GFZStandard(), file_format="nc"
         ),
+        processed_data_path,
+        start_time,
+        end_time,
+        renew_solution=renew_solution,
     )
-
-    rbsp_true = GFZDataSet(
-        start_time=start_time,
-        end_time=end_time,
-        saving_strategy=ep.saving_strategies.MonthlyRBStrategy(
-            Path(__file__).parent / "data" / "processed",
-            "RBSP",
-            "rbspa",
-            "hope",
-            "T89",
-            data_standard=ep.data_standards.GFZStandard(),
-            file_format="nc",
-        ),
-    )
-
-    rbsp_proc.assert_equal(rbsp_true)

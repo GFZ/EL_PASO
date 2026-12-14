@@ -3,7 +3,6 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-import shutil
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -12,6 +11,8 @@ import matplotlib.pyplot as plt
 import pytest
 from el_paso.dataset import DataSet
 from el_paso.recipes.rbsp.process_rbsp_emfisis_waves import process_rbsp_emfisis_waves
+
+from tests.system.helpers import RAW_DATA, assert_matches_reference
 
 
 @pytest.mark.standard
@@ -33,7 +34,7 @@ def test_rbsp_emfisis_waves(
         start_time=start_time,
         end_time=end_time,
         satellite="a",
-        raw_data_path=Path(__file__).parent / "data" / "raw",
+        raw_data_path=RAW_DATA,
         processed_data_path=processed_data_path,
     )
 
@@ -48,41 +49,13 @@ def test_rbsp_emfisis_waves(
     )
     assert out_path.exists()
 
-    if renew_solution:
-        shutil.copy(
-            out_path,
-            Path(__file__).parent
-            / "data"
-            / "processed"
-            / "RBSP"
-            / "rbspa"
-            / "emfisis"
-            / f"{start_time:%Y}"
-            / f"{start_time:%m}",
-        )
-
-    rbsp_proc = DataSet(
-        start_time=start_time,
-        end_time=end_time,
-        saving_strategy=ep.saving_strategies.DailyWaveStrategy(
-            tmpdir,
-            "RBSP",
-            "rbspa",
-            "EMFISIS",
-            ep.data_standards.GFZStandard(),
+    assert_matches_reference(
+        DataSet,
+        lambda path: ep.saving_strategies.DailyWaveStrategy(
+            path, "RBSP", "rbspa", "EMFISIS", ep.data_standards.GFZStandard()
         ),
+        processed_data_path,
+        start_time,
+        end_time,
+        renew_solution=renew_solution,
     )
-
-    rbsp_true = DataSet(
-        start_time=start_time,
-        end_time=end_time,
-        saving_strategy=ep.saving_strategies.DailyWaveStrategy(
-            Path(__file__).parent / "data" / "processed",
-            "RBSP",
-            "rbspa",
-            "EMFISIS",
-            ep.data_standards.GFZStandard(),
-        ),
-    )
-
-    rbsp_proc.assert_equal(rbsp_true)

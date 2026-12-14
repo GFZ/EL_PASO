@@ -8,8 +8,10 @@ import pytest
 from el_paso.dataset.interp_functions import (
     _interp_flux_parallel,
     _interp_omni_flux_parallel,
+    _interp_psd_parallel,
     _linear_interp,
     interp_flux,
+    interp_psd,
 )
 
 # ── _linear_interp ────────────────────────────────────────────────────────────
@@ -226,3 +228,187 @@ def test_interp_flux_directional_requires_target_al() -> None:
     ds = _make_dataset()
     with pytest.raises(ValueError, match="required"):
         interp_flux(ds, [2.0], flux_name="FEDU", n_threads=1)  # ty:ignore[invalid-argument-type]
+
+
+# ── _interp_psd_parallel / interp_psd ─────────────────────────────────────────
+# PSD = mu + 10 * K is linear in both mu and K, so the interpolation (linear in mu, then linear in K) is exact.
+
+_K_GRID = np.array([0.1, 0.2, 0.3])
+
+
+def _make_psd_arrays(nt: int = 1) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    energy_index = np.arange(1, 4, dtype=float)[:, np.newaxis]  # (nE, 1)
+    invmu = energy_index * (1.0 + 0.25 * np.arange(3))  # (nE, nA): mu grid differs per K column
+    psd = invmu + 10.0 * _K_GRID[np.newaxis, :]
+    return (
+        np.repeat(psd[np.newaxis], nt, axis=0),
+        np.repeat(invmu[np.newaxis], nt, axis=0),
+        np.repeat(_K_GRID[np.newaxis], nt, axis=0),
+    )
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
+def test_interp_psd_parallel_bilinear_is_exact() -> None:
+    psd, invmu, invk = _make_psd_arrays()
+    result = _interp_psd_parallel(psd, invmu, invk, [(1.5, 0.15), (2.5, 0.25)], it=0)
+    np.testing.assert_allclose(result, [1.5 + 1.5, 2.5 + 2.5])
+
+
+@pytest.mark.standard
+def test_interp_psd_parallel_descending_k_is_flipped() -> None:
+    psd, invmu, invk = _make_psd_arrays()
+    result = _interp_psd_parallel(psd[:, :, ::-1], invmu[:, :, ::-1], invk[:, ::-1], [(1.5, 0.15)], it=0)
+    np.testing.assert_allclose(result, [3.0])
+
+
+@pytest.mark.standard
+@pytest.mark.parametrize(
+    "target",
+    [
+        (1.5, 0.05),  # K below the grid
+        (1.5, 0.35),  # K above the grid
+        (1.5, 0.3),  # K on the last grid point has no right neighbour
+        (0.5, 0.15),  # mu below the grid
+        (10.0, 0.15),  # mu above the grid
+    ],
+)
+def test_interp_psd_parallel_out_of_range_returns_nan(target: tuple[float, float]) -> None:
+    psd, invmu, invk = _make_psd_arrays()
+    assert np.isnan(_interp_psd_parallel(psd, invmu, invk, [target], it=0)[0])
+
+
+@pytest.mark.standard
+def test_interp_psd_parallel_nan_k_bins_are_dropped() -> None:
+    psd, invmu, invk = _make_psd_arrays()
+    invk[0, 1] = np.nan  # K = 0.2 is missing, so 0.15 is bracketed by 0.1 and 0.3
+    result = _interp_psd_parallel(psd, invmu, invk, [(1.5, 0.15)], it=0)
+    np.testing.assert_allclose(result, [3.0])
+
+
+@pytest.mark.standard
+@pytest.mark.parametrize("valid_k", [[], [0]])
+def test_interp_psd_parallel_too_few_k_returns_nan(valid_k: list[int]) -> None:
+    psd, invmu, invk = _make_psd_arrays()
+    mask = np.ones(3, dtype=bool)
+    mask[valid_k] = False
+    invk[0, mask] = np.nan
+    result = _interp_psd_parallel(psd, invmu, invk, [(1.5, 0.15), (2.0, 0.25)], it=0)
+    assert np.all(np.isnan(result))
+
+
+@pytest.mark.standard
+@pytest.mark.parametrize("column", [0, 1])
+@pytest.mark.parametrize("n_valid", [0, 1])
+def test_interp_psd_parallel_too_few_mu_points_returns_nan(column: int, n_valid: int) -> None:
+    psd, invmu, invk = _make_psd_arrays()
+    psd[0, n_valid:, column] = np.nan
+    assert np.isnan(_interp_psd_parallel(psd, invmu, invk, [(1.5, 0.15)], it=0)[0])
+
+
+@pytest.mark.standard
+@pytest.mark.parametrize("column", [0, 1])
+def test_interp_psd_parallel_unsorted_mu_is_sorted(column: int) -> None:
+    psd, invmu, invk = _make_psd_arrays()
+    psd[0, :, column] = psd[0, ::-1, column]
+    invmu[0, :, column] = invmu[0, ::-1, column]
+    np.testing.assert_allclose(_interp_psd_parallel(psd, invmu, invk, [(1.5, 0.15)], it=0), [3.0])
+
+
+@pytest.mark.standard
+@pytest.mark.parametrize("column", [0, 1])
+def test_interp_psd_parallel_duplicate_mu_leaving_one_point_returns_nan(column: int) -> None:
+    psd, invmu, invk = _make_psd_arrays()
+    invmu[0, :, column] = [2.0, 1.0, 1.0]  # unsorted, and only two distinct values ...
+    psd[0, 0, column] = np.nan  # ... of which only one is left with a finite PSD
+    assert np.isnan(_interp_psd_parallel(psd, invmu, invk, [(1.5, 0.15)], it=0)[0])
+
+
+class _FakePsdDataSet(_FakeDataSet):
+    """Stand-in for DataSet exposing what interp_psd needs; InvV is read as an attribute."""
+
+    def __init__(self, variables: dict[str, np.ndarray]) -> None:
+        super().__init__(variables)
+        self.InvV = variables["InvV"]
+
+
+def _make_psd_dataset(nt: int = 2, n_epoch: int | None = None) -> _FakePsdDataSet:
+    psd, invmu, invk = _make_psd_arrays(nt)
+    return _FakePsdDataSet(
+        {
+            "Epoch": np.arange(nt if n_epoch is None else n_epoch, dtype=float),
+            "PSD": psd,
+            "InvMu": invmu,
+            "InvV": invmu * 2.0,
+            "InvK": invk,
+        }
+    )
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
+def test_interp_psd_target_pairs() -> None:
+    ds = _make_psd_dataset()
+    result = interp_psd(ds, [0.15, 0.25], target_mu=[1.5, 2.5], target_type="TargetPairs", n_threads=1)  # ty:ignore[invalid-argument-type]
+    assert result.shape == (2, 2)
+    np.testing.assert_allclose(result, [[3.0, 5.0], [3.0, 5.0]])
+
+
+@pytest.mark.standard
+def test_interp_psd_target_mesh_grid() -> None:
+    ds = _make_psd_dataset()
+    result = interp_psd(ds, [0.15, 0.25], target_mu=[1.5, 2.0, 2.5], target_type="TargetMeshGrid", n_threads=1)  # ty:ignore[invalid-argument-type]
+    assert result.shape == (2, 3, 2)
+    expected = np.array([[mu + 10.0 * k for k in (0.15, 0.25)] for mu in (1.5, 2.0, 2.5)])
+    np.testing.assert_allclose(result, np.broadcast_to(expected, (2, 3, 2)))
+
+
+@pytest.mark.standard
+def test_interp_psd_scalar_targets() -> None:
+    ds = _make_psd_dataset()
+    result = interp_psd(ds, 0.15, target_mu=1.5, target_type="TargetPairs", n_threads=1)  # ty:ignore[invalid-argument-type]
+    np.testing.assert_allclose(result, [[3.0], [3.0]])
+
+
+@pytest.mark.standard
+def test_interp_psd_target_v_uses_inv_v() -> None:
+    ds = _make_psd_dataset()
+    # InvV = 2 * InvMu, so V = 3 corresponds to mu = 1.5
+    result = interp_psd(ds, [0.15], target_v=[3.0], target_type="TargetPairs", n_threads=1)  # ty:ignore[invalid-argument-type]
+    np.testing.assert_allclose(result, [[3.0], [3.0]])
+
+
+@pytest.mark.standard
+def test_interp_psd_epoch_longer_than_psd_is_truncated() -> None:
+    ds = _make_psd_dataset(nt=2, n_epoch=5)
+    result = interp_psd(ds, [0.15], target_mu=[1.5], target_type="TargetPairs", n_threads=1)  # ty:ignore[invalid-argument-type]
+    assert result.shape == (2, 1)
+
+
+@pytest.mark.standard
+def test_interp_psd_runs_in_worker_processes() -> None:
+    ds = _make_psd_dataset(nt=8)
+    result = interp_psd(ds, [0.15], target_mu=[1.5], target_type="TargetPairs", n_threads=2)  # ty:ignore[invalid-argument-type]
+    np.testing.assert_allclose(result, 3.0)
+
+
+@pytest.mark.standard
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"target_mu": [1.5]}, "target_type"),
+        ({"target_type": "TargetPairs"}, "exactly one"),
+        ({"target_mu": [1.5], "target_v": [3.0], "target_type": "TargetPairs"}, "exactly one"),
+    ],
+)
+def test_interp_psd_invalid_arguments(kwargs: dict, match: str) -> None:
+    ds = _make_psd_dataset()
+    with pytest.raises(ValueError, match=match):
+        interp_psd(ds, [0.15], n_threads=1, **kwargs)  # ty:ignore[invalid-argument-type]
+
+
+@pytest.mark.standard
+def test_interp_psd_target_pairs_length_mismatch() -> None:
+    ds = _make_psd_dataset()
+    with pytest.raises(AssertionError, match="same size"):
+        interp_psd(ds, [0.15, 0.25], target_mu=[1.5], target_type="TargetPairs", n_threads=1)  # ty:ignore[invalid-argument-type]

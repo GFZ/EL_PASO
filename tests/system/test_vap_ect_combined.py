@@ -3,7 +3,6 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-import shutil
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -13,6 +12,9 @@ import el_paso as ep
 import pytest
 from el_paso.dataset import GFZDataSet
 from el_paso.recipes.rbsp import process_rbsp_ect_combined
+from el_paso.saving_strategy import SavingStrategy
+
+from tests.system.helpers import RAW_DATA, REFERENCE_DATA, assert_matches_reference
 
 
 @pytest.mark.parametrize(
@@ -41,7 +43,7 @@ def test_rbsp_ect_combined_snapshot(
         end_time=end_time,
         satellite="a",
         mag_field=mag_field,
-        raw_data_path=Path(__file__).parent / "data" / "raw",
+        raw_data_path=RAW_DATA,
         processed_data_path=processed_data_path,
         num_cores=32,
         bin_cadence=timedelta(hours=1),
@@ -60,26 +62,9 @@ def test_rbsp_ect_combined_snapshot(
                 / "Processed_Mat_Files"
                 / f"rbspa_ect_combined_{start_date:%Y%m%d}to{end_date:%Y%m%d}_flux_ver4.mat"
             )
-            assert out_path.exists()
 
-            if renew_solution:
-                shutil.copytree(processed_data_path, Path(__file__).parent / "data" / "processed", dirs_exist_ok=True)
-
-            rbsp_proc = GFZDataSet(
-                saving_strategy=ep.saving_strategies.GFZStrategy(
-                    str(tmpdir), "RBSP", "rbspa", "ect_combined", mag_field
-                ),
-                start_time=start_time,
-                end_time=end_time,
-            )
-
-            rbsp_true = GFZDataSet(
-                saving_strategy=ep.saving_strategies.GFZStrategy(
-                    Path(__file__).parent / "data" / "processed", "RBSP", "rbspa", "ect_combined", mag_field
-                ),
-                start_time=start_time,
-                end_time=end_time,
-            )
+            def make_strategy(path: Path) -> SavingStrategy:
+                return ep.saving_strategies.GFZStrategy(path, "RBSP", "rbspa", "ect_combined", mag_field)
 
         case "netcdf":
             out_path = (
@@ -89,52 +74,28 @@ def test_rbsp_ect_combined_snapshot(
                 / "ect_combined"
                 / f"rbspa_ect_combined_{start_date:%Y%m%d}to{end_date:%Y%m%d}_{mag_field}.nc"
             )
-            assert out_path.exists()
 
-            rbsp_proc = GFZDataSet(
-                start_time=start_time,
-                end_time=end_time,
-                saving_strategy=ep.saving_strategies.MonthlyRBStrategy(
-                    tmpdir,
+            def make_strategy(path: Path) -> SavingStrategy:
+                return ep.saving_strategies.MonthlyRBStrategy(
+                    path,
                     "RBSP",
                     "rbspa",
                     "ect_combined",
                     mag_field,
                     data_standard=ep.data_standards.GFZStandard(),
                     file_format="nc",
-                ),
-            )
+                )
 
-            if renew_solution:
-                # Copy every output file this strategy produces, so a strategy that later gains
-                # more output groups stays covered.
-                # get_file_path() needs the strategy's own rounded interval (full-month bounds for
-                # MonthlyRBStrategy), not the raw start_time/end_time, to compute the correct name.
-                dest_dir = Path(__file__).parent / "data" / "processed" / "RBSP" / "rbspa" / "ect_combined"
-                dest_dir.mkdir(parents=True, exist_ok=True)
-                interval_start, interval_end = rbsp_proc.saving_strategy.get_time_intervals_to_save(
-                    start_time, end_time
-                )[0]
-                for output_file in rbsp_proc.saving_strategy.output_files:
-                    src_path = rbsp_proc.saving_strategy.get_file_path(interval_start, interval_end, output_file)
-                    if src_path.exists():
-                        shutil.copy(src_path, dest_dir)
+    assert out_path.exists()
 
-            rbsp_true = GFZDataSet(
-                start_time=start_time,
-                end_time=end_time,
-                saving_strategy=ep.saving_strategies.MonthlyRBStrategy(
-                    Path(__file__).parent / "data" / "processed",
-                    "RBSP",
-                    "rbspa",
-                    "ect_combined",
-                    mag_field,
-                    data_standard=ep.data_standards.GFZStandard(),
-                    file_format="nc",
-                ),
-            )
-
-    rbsp_proc.assert_equal(rbsp_true)
+    assert_matches_reference(
+        GFZDataSet,
+        make_strategy,
+        processed_data_path,
+        start_time,
+        end_time,
+        renew_solution=renew_solution,
+    )
 
 
 @pytest.mark.visual
@@ -147,7 +108,7 @@ def test_rbsp_ect_combined_plot_default(save_strategy: str, plot_default: Callab
     plot_default(
         "rbsp",
         "ect-combined",
-        Path(__file__).parent / "data" / "processed",
+        REFERENCE_DATA,
         start_time,
         end_time,
         "--satellite",
