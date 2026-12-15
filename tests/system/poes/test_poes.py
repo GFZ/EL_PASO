@@ -12,7 +12,7 @@ import pytest
 from el_paso.dataset import DataSet
 from el_paso.recipes.poes import process_poes_meped_electron, process_poes_ted_electron
 
-from tests.system.helpers import RAW_DATA, REFERENCE_DATA, assert_matches_reference
+from tests.system.helpers import RAW_DATA, REFERENCE_DATA, assert_matches_reference, assert_outputs_written
 
 
 @pytest.mark.standard
@@ -103,6 +103,32 @@ def test_poes_meped_electron(
         end_time,
         renew_solution=renew_solution,
     )
+
+
+@pytest.mark.standard
+def test_poes_meped_electron_sem1_snapshot(tmp_path: Path, *, renew_solution: bool) -> None:
+    """NOAA-14 carried the first generation instrument (SEM-1), which has its own files and variables."""
+    # OP77 needs no geomagnetic indices, so the test needs no indices for 2003
+    start_time = datetime(2003, 10, 29, tzinfo=timezone.utc)
+    end_time = start_time + timedelta(hours=4)
+
+    process_poes_meped_electron(
+        start_time=start_time,
+        end_time=end_time,
+        satellite="noaa14",
+        mag_field="OP77",
+        raw_data_path=RAW_DATA,
+        processed_data_path=tmp_path,
+        num_cores=32,
+    )
+
+    def strategy(path: Path) -> ep.SavingStrategy:
+        return ep.saving_strategies.DailyLEORBStrategy(
+            path, "POES", "noaa14", "meped", "OP77", data_standard=ep.data_standards.GFZStandard(), file_format="nc"
+        )
+
+    assert_outputs_written(strategy(tmp_path), start_time, end_time)
+    assert_matches_reference(DataSet, strategy, tmp_path, start_time, end_time, renew_solution=renew_solution)
 
 
 @pytest.mark.visual

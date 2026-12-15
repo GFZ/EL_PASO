@@ -90,3 +90,16 @@ def _copy_outputs(source: SavingStrategy, target: SavingStrategy, start_time: da
             target_path = target.get_file_path(interval_start, interval_end, output_file)
             target_path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(source_path, target_path)
+
+
+def assert_outputs_written(strategy: SavingStrategy, start_time: datetime, end_time: datetime) -> None:
+    """Assert that a recipe wrote at least one output file of ``strategy`` between ``start_time`` and ``end_time``.
+
+    `assert_matches_reference` alone would pass when neither the processed nor the reference output exists.
+    """
+    expected = [
+        strategy.get_file_path(interval_start, interval_end, output_file)
+        for interval_start, interval_end in strategy.get_time_intervals_to_save(start_time, end_time)
+        for output_file in strategy.output_files
+    ]
+    assert any(path.exists() for path in expected), f"no output file was written, expected one of {expected}"
