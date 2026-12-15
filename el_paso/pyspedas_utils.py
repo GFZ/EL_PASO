@@ -25,6 +25,7 @@ import numpy as np
 import pyspedas
 
 import el_paso as ep
+from el_paso.utils import env_flag_enabled
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -94,6 +95,9 @@ def load_with_local_fallback(loader: Callable[..., Any], **kwargs: Any) -> Any: 
     ``no_update=True``, which reads the newest local version of each file, keeps a recipe working
     from previously downloaded files whenever the server is unavailable.
 
+    With `el_paso.skip_download` or the ``EL_PASO_SKIP_DOWNLOAD`` environment variable set, the
+    download step is skipped, as in `el_paso.download`, and only the local files are loaded.
+
     Args:
         loader (Callable[..., Any]): A pyspedas load routine accepting ``downloadonly`` and
             ``no_update``, e.g. ``pyspedas.projects.themis.fgm``.
@@ -106,13 +110,16 @@ def load_with_local_fallback(loader: Callable[..., Any], **kwargs: Any) -> Any: 
     """
     loader_name = getattr(loader, "__qualname__", repr(loader))
 
-    try:
-        loader(**kwargs, downloadonly=True)
-    except Exception:
-        logger.warning(
-            f"Updating the local files with {loader_name} failed; using previously downloaded files only.",
-            exc_info=True,
-        )
+    if ep.skip_download or env_flag_enabled("EL_PASO_SKIP_DOWNLOAD"):
+        logger.info(f"Skipping the download with {loader_name}; loading previously downloaded files only.")
+    else:
+        try:
+            loader(**kwargs, downloadonly=True)
+        except Exception:
+            logger.warning(
+                f"Updating the local files with {loader_name} failed; using previously downloaded files only.",
+                exc_info=True,
+            )
 
     loaded = loader(**kwargs, no_update=True)
     if not loaded:
