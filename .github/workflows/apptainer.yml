@@ -7,6 +7,7 @@ name: Build and Push Apptainer Image
 on:
   push:
     branches: [main]
+    tags: [FLAG]
     paths:
       - "*.def"
       - "el_paso/**"
@@ -138,7 +139,14 @@ jobs:
 
       - name: Push image
         if: github.event_name == 'push' && github.repository_owner == 'GFZ'
+        env:
+          IMAGE_REF: oras://ghcr.io/${{ steps.repo_owner.outputs.owner }}/${{ env.IMAGE_NAME }}
         run: |
-          apptainer push ${{ env.IMAGE_NAME }}.sif oras://ghcr.io/${{ steps.repo_owner.outputs.owner }}/${{ env.IMAGE_NAME }}:latest
-          apptainer push ${{ env.IMAGE_NAME }}.sif oras://ghcr.io/${{ steps.repo_owner.outputs.owner }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
-          apptainer push ${{ env.IMAGE_NAME }}.sif oras://ghcr.io/${{ steps.repo_owner.outputs.owner }}/${{ env.IMAGE_NAME }}:${{ steps.elpaso_version.outputs.version }}
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            # Tag pushes (e.g. FLAG) only publish an image named after the tag
+            apptainer push ${{ env.IMAGE_NAME }}.sif "${IMAGE_REF}:${GITHUB_REF_NAME}"
+          else
+            apptainer push ${{ env.IMAGE_NAME }}.sif "${IMAGE_REF}:latest"
+            apptainer push ${{ env.IMAGE_NAME }}.sif "${IMAGE_REF}:${{ github.sha }}"
+            apptainer push ${{ env.IMAGE_NAME }}.sif "${IMAGE_REF}:${{ steps.elpaso_version.outputs.version }}"
+          fi
