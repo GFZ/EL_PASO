@@ -85,6 +85,11 @@ jobs:
           - os: macos-latest
             python-version: "3.12"
     runs-on: ${{ matrix.os }}
+    env:
+      # Pull requests run only the minimal tests, except for the runs started by adding a label:
+      # run-standard-tests runs the standard and minimal tests, run-network-tests runs only the network tests (real downloads).
+      # Everything else (push to main, manual dispatch) runs the standard and minimal tests. Network tests never run on main.
+      MARKER: ${{ (github.event.action == 'labeled' && github.event.label.name == 'run-network-tests' && 'network') || (github.event_name == 'pull_request' && !(github.event.action == 'labeled' && github.event.label.name == 'run-standard-tests') && 'minimal') || 'standard or minimal' }}
     # A full standard run takes about <5 minutes; stop hung runs instead of waiting for the 6-hour default.
     timeout-minutes: 30
     steps:
@@ -118,19 +123,15 @@ jobs:
           SPACETRACK_PASS: ${{ secrets.SPACETRACK_PASS }}
           _TYPER_FORCE_DISABLE_TERMINAL: "1"
           EL_PASO_SKIP_DOWNLOAD: "1"
-          # Pull requests run only the minimal tests, except for the runs started by adding a label:
-          # run-standard-tests runs the standard and minimal tests, run-network-tests runs only the network tests (real downloads).
-          # Everything else (push to main, manual dispatch) runs the standard and minimal tests. Network tests never run on main.
-          MARKER: ${{ (github.event.action == 'labeled' && github.event.label.name == 'run-network-tests' && 'network') || (github.event_name == 'pull_request' && !(github.event.action == 'labeled' && github.event.label.name == 'run-standard-tests') && 'minimal') || 'standard or minimal' }}
         # If a single test runs longer than 10 minutes, the thread method prints the stack of every thread (so a hang
         # shows where it is stuck) and then ends the pytest run.
-        # Coverage is measured on Linux only; macOS runs plain pytest.
+        # Coverage is measured only for the standard tests on Linux; the other runs use plain pytest.
         run: |
-          if [ "$RUNNER_OS" = "Linux" ]; then RUNNER="coverage run -m"; else RUNNER=""; fi
+          if [ "$RUNNER_OS" = "Linux" ] && [ "$MARKER" = "standard or minimal" ]; then RUNNER="coverage run -m"; else RUNNER=""; fi
           uv run $RUNNER pytest -rf tests -m "$MARKER" --indices_sw_param_data_path tests/system/data/indices_sw_params --timeout=600 --timeout-method=thread
 
       - name: Run Coveralls
-        if: ${{ success() && matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12' }}
+        if: ${{ success() && matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12' && env.MARKER == 'standard or minimal' }}
         # Settings are in pyproject.toml [tool.coverage.run]: every pool worker writes its own data file, merged here.
         run: |
           uv run coverage combine
