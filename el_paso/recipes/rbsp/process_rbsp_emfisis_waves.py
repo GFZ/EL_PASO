@@ -366,7 +366,7 @@ def _get_magnetometer_data(
 
 def _clean_magnetometer_data(mag_vars: dict[str, ep.Variable]) -> dict[str, ep.Variable]:
     mask = ep.processing.create_quality_flag_from_magnetometer(mag_vars["Bt"])
-    good = mask.get_data()
+    good = mask.get_data().astype(bool)
 
     for var in mag_vars.values():
         data = var.get_data()
@@ -374,7 +374,10 @@ def _clean_magnetometer_data(mag_vars: dict[str, ep.Variable]) -> dict[str, ep.V
             error_msg = f"Data length mismatch for variable'. \
                          Expected {good.shape[0]}, got {data.shape[0]}."
             raise ValueError(error_msg)
-        var.set_data(data[good], unit="same")  # ty:ignore[invalid-argument-type]
+        # set flagged samples to NaN instead of dropping them, the variables share the WFR time axis
+        cleaned = data.astype(np.float64)
+        cleaned[~good] = np.nan
+        var.set_data(cleaned, unit="same")
 
     return mag_vars
 
