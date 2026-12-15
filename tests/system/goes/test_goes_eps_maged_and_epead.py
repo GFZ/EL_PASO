@@ -16,11 +16,11 @@ from tests.system.helpers import RAW_DATA, REFERENCE_DATA, assert_matches_refere
 
 @pytest.mark.standard
 @pytest.mark.parametrize(
-    ("mag_field", "epead_pad_method"),
+    ("mag_field", "epead_pad_method", "add_B_obs"),
     [
-        pytest.param("T01s", "maged", id="maged_pad"),
+        pytest.param("T01s", "maged", False, id="maged_pad"),
         # the model name is part of the file name, so each case needs its own model
-        pytest.param("T89", "Smirnov2022", id="smirnov2022_pad"),
+        pytest.param("T89", "Smirnov2022", True, id="smirnov2022_pad_with_B_obs"),
     ],
 )
 def test_goes_eps_maged_and_epead_snapshot(
@@ -28,6 +28,7 @@ def test_goes_eps_maged_and_epead_snapshot(
     epead_pad_method: str,
     tmpdir: Path,
     *,
+    add_B_obs: bool,  # noqa: N803
     renew_solution: bool,
 ) -> None:
     start_time = datetime(2017, 9, 20, tzinfo=timezone.utc)
@@ -45,6 +46,7 @@ def test_goes_eps_maged_and_epead_snapshot(
         num_cores=32,
         save_strategy="netcdf",
         epead_pad_method=epead_pad_method,
+        add_B_obs=add_B_obs,
     )
 
     out_path = (

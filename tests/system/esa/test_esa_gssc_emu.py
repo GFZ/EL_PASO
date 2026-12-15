@@ -11,6 +11,8 @@ from pathlib import Path
 import pytest
 from el_paso.recipes.esa import process_gssc_emu_electrons, process_gssc_emu_protons
 
+from tests.system.helpers import RAW_DATA
+
 
 @pytest.mark.network
 @pytest.mark.usefixtures("enable_downloads")
@@ -25,7 +27,7 @@ def test_esa_gssc_emu_electrons(
     start_time = datetime(2019, 1, 4, tzinfo=timezone.utc)
     end_time = start_time + timedelta(hours=4)
 
-    raw_data_path = Path(__file__).parent / "data" / "raw"
+    raw_data_path = RAW_DATA
     processed_data_path = tmpdir
 
     process_gssc_emu_electrons(
@@ -64,7 +66,7 @@ def test_esa_gssc_emu_protons(
     start_time = datetime(2019, 1, 4, tzinfo=timezone.utc)
     end_time = start_time + timedelta(hours=4)
 
-    raw_data_path = Path(__file__).parent / "data" / "raw"
+    raw_data_path = RAW_DATA
     processed_data_path = tmpdir
 
     process_gssc_emu_protons(
@@ -106,7 +108,7 @@ def test_esa_gssc_emu_electrons_plot_default(
         start_time=start_time,
         end_time=end_time,
         satellite="gsat0215",
-        raw_data_path=Path(__file__).parent / "data" / "raw",
+        raw_data_path=RAW_DATA,
         processed_data_path=tmp_path,
         num_cores=32,
         calculate_Lstar=False,
@@ -131,7 +133,7 @@ def test_esa_gssc_emu_protons_plot_default(
         start_time=start_time,
         end_time=end_time,
         satellite="gsat0215",
-        raw_data_path=Path(__file__).parent / "data" / "raw",
+        raw_data_path=RAW_DATA,
         processed_data_path=tmp_path,
         num_cores=32,
     )
