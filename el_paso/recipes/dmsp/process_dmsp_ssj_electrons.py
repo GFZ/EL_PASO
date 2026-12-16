@@ -77,7 +77,10 @@ def process_dmsp_ssj_electrons(
     field of view). It computes the spacecraft position in GEO coordinates, derives local pitch angles
     for the two SSJ telescopes from the SSM magnetic field, folds them around 90 degrees, and computes
     magnetic field model quantities (B_Calc, B_Eq, MLT, B_fofl, R_Eq, Alpha_Eq, Alpha_LC_Eq,
-    Alpha_LC). The resulting variables are saved to disk using a daily LEO/RB saving strategy.
+    Alpha_LC, Alpha_DLC, Alpha_DLC_Eq). The resulting variables are saved to disk using a daily LEO/RB
+    saving strategy. Alpha_DLC is calculated in the IGRF field without external field model,
+    independent of `mag_field`, while Alpha_DLC_Eq is mapped to the equator with `mag_field`,
+    consistently with Alpha_Eq.
 
     Args:
         start_time (datetime): Start of the time range to process.
@@ -223,6 +226,8 @@ def process_dmsp_ssj_electrons(
         ("Alpha_Eq", mag_field),
         ("Alpha_LC_Eq", mag_field),
         ("Alpha_LC", mag_field),
+        ("Alpha_DLC", "Dip"),
+        ("Alpha_DLC_Eq", mag_field),
     ]
 
     magnetic_field_variables = ep.processing.compute_magnetic_field_variables(
@@ -252,6 +257,8 @@ def process_dmsp_ssj_electrons(
         "Position_geo_lon": ssj_vars["lon_geo"],
         "Alpha_LC": magnetic_field_variables[f"Alpha_LC_{mag_field}"],
         "Alpha_LC_Eq": magnetic_field_variables[f"Alpha_LC_Eq_{mag_field}"],
+        "Alpha_DLC": magnetic_field_variables["Alpha_DLC_Dip"],
+        "Alpha_DLC_Eq": magnetic_field_variables[f"Alpha_DLC_Eq_{mag_field}"],
     }
 
     saving_strategy = dmsp_ssj_electron_strategy(processed_data_path, mag_field, satellite, save_strategy)

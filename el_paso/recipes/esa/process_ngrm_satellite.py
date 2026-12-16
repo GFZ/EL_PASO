@@ -24,6 +24,11 @@ from el_paso.utils import timed_function
 logger = logging.getLogger(__name__)
 
 
+def _is_leo(satellite: ESANGRMSatellite) -> bool:
+    """Whether the satellite is in low Earth orbit: the Sentinel-6 satellites. The others are geostationary."""
+    return satellite.startswith("S6")
+
+
 def esa_ngrm_strategy(
     processed_data_path: str | Path,
     mag_field: ep.typing.MagneticFieldLiteral,
@@ -43,9 +48,7 @@ def esa_ngrm_strategy(
     """
     file_format: ep.typing.MFSFormats = {"netcdf": "nc"}[save_strategy]
     strategy_cls = (
-        ep.saving_strategies.DailyLEORBStrategy
-        if satellite.startswith("S6")
-        else ep.saving_strategies.MonthlyRBStrategy
+        ep.saving_strategies.DailyLEORBStrategy if _is_leo(satellite) else ep.saving_strategies.MonthlyRBStrategy
     )
     return strategy_cls(
         Path(processed_data_path),
@@ -101,7 +104,10 @@ def process_ngrm_electron_fluxes(
     optionally L_star) are computed using `mag_field` for a fixed set of local pitch angles, the
     pitch angle distribution (FEDU) and phase space density (PSD) are derived from the omnidirectional
     flux, and all resulting variables are saved to disk (appending to existing files) using the
-    `esa_ngrm_strategy`.
+    `esa_ngrm_strategy`. For the satellites in low Earth orbit (Sentinel-6), the bounce and drift loss
+    cones (Alpha_LC, Alpha_LC_Eq, Alpha_DLC, Alpha_DLC_Eq) are computed and saved as well. Alpha_DLC is
+    calculated in the IGRF field without external field model, independent of `mag_field`, while
+    Alpha_DLC_Eq is mapped to the equator with `mag_field`, consistently with Alpha_Eq.
 
     Args:
         start_time (datetime): Start of the time range to process.
@@ -292,6 +298,11 @@ def process_ngrm_electron_fluxes(
     if calculate_Lstar:
         variables_to_compute.append(("L_star", mag_field))
 
+    if _is_leo(satellite):
+        variables_to_compute.extend(
+            [("Alpha_LC", mag_field), ("Alpha_LC_Eq", mag_field), ("Alpha_DLC", "Dip"), ("Alpha_DLC_Eq", mag_field)]
+        )
+
     magnetic_field_variables = ep.processing.compute_magnetic_field_variables(
         time_var=binned_time_var,
         xgeo_var=variables["xGEO"],
@@ -335,6 +346,14 @@ def process_ngrm_electron_fluxes(
 
     if calculate_Lstar:
         variables_to_save["L_star"] = magnetic_field_variables[f"L_star_{mag_field}"]
+
+    if _is_leo(satellite):
+        variables_to_save |= {
+            "Alpha_LC": magnetic_field_variables[f"Alpha_LC_{mag_field}"],
+            "Alpha_LC_Eq": magnetic_field_variables[f"Alpha_LC_Eq_{mag_field}"],
+            "Alpha_DLC": magnetic_field_variables["Alpha_DLC_Dip"],
+            "Alpha_DLC_Eq": magnetic_field_variables[f"Alpha_DLC_Eq_{mag_field}"],
+        }
 
     saving_strategy = esa_ngrm_strategy(processed_data_path, mag_field, satellite, save_strategy)
 
