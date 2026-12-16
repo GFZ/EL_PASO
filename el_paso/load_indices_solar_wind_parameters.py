@@ -105,6 +105,10 @@ def load_indices_solar_wind_parameters(
     start_time = enforce_utc_timezone(start_time)
     end_time = enforce_utc_timezone(end_time)
 
+    # SWVO cannot read some data sets when start_time == end_time
+    if start_time == end_time:
+        end_time += timedelta(seconds=1)
+
     if not isinstance(requested_outputs, list):
         msg = "requested_outputs must be a list of strings!"
         raise TypeError(msg)
