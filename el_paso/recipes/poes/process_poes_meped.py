@@ -173,8 +173,7 @@ def process_poes_meped_electron(
     view of the telescopes, MEPED_FOV_HALF_ANGLE to either side of their axes, folded into [0, 90] degrees, and the
     geographic position is saved as Position_geo_alt, Position_geo_lat and Position_geo_lon.
 
-    The drift loss cone is taken from the precomputed IGRF lookup table of each year (see
-    `scripts/compute_dlc_lookup_table.py`); years without a table are traced per time step, which is slow.
+    The drift loss cone is traced once, in the IGRF field without external field model.
     Alpha_DLC is calculated in the IGRF field without external field model, independent of `mag_field`, while
     Alpha_DLC_Eq is mapped to the equator with `mag_field`, consistently with Alpha_Eq.
 

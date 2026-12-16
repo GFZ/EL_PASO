@@ -4,7 +4,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from typing import Literal
 
 import el_paso as ep
@@ -144,10 +143,7 @@ def test_drift_loss_cone_equals_bounce_loss_cone_in_centred_dipole():
 
 
 @pytest.mark.standard  # traces drift shells, too slow for the minimal tests
-def test_drift_loss_cone_in_igrf(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    # No lookup table in an empty model data path, so the drift loss cone is traced at every point.
-    monkeypatch.setenv("EL_PASO_MODEL_DATA_PATH", str(tmp_path))
-
+def test_drift_loss_cone_in_igrf():
     # Two points under the South Atlantic Anomaly and two well away from it.
     time_var, xgeo_var = _leo_request([(-40, -20), (-33, 10), (55, 100), (-55, 150)])
     irbem_options = irbem.IrbemOptions(drift_shell_resolution=1)

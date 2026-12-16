@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import atexit
+import dataclasses
 import logging
 import os
 import typing
@@ -132,14 +133,13 @@ def compute_magnetic_field_variables(
         - Intermediate computed variables (e.g., `B_eq`, `B_local`) are cached
           within the function to avoid redundant IRBEM calls when multiple
           dependent variables are requested.
-        - With IGRF as the internal field model, `Alpha_DLC` and `Alpha_DLC_Eq` are taken from the precomputed
-          IGRF lookup table of each year (`magnetic_field_utils.get_drift_loss_cone_from_lookup_table`) instead
-          of being traced at every time step, for every external field model: the critical mirror field of the
-          IGRF drift shell is converted with `B_Calc` and `B_Eq` of the requested model. For external field models
-          this neglects their effect on the drift shell, which can lead to small deviations at L > 5. Years
-          without a table fall back to tracing in the IGRF field. Other internal field models are traced. The
-          tables are computed with `scripts/compute_dlc_lookup_table.py`. They are not part of the cache key, so
-          pass `overwrite_cache=True` after recomputing a table.
+        - With IGRF as the internal field model, `Alpha_DLC` and `Alpha_DLC_Eq` are traced once per call in the
+          IGRF field without external field, for every requested field model, and kept as the critical mirror
+          field of the drift shell. Each request converts it with `B_Calc` and `B_Eq` of its own model, so
+          requesting e.g. `("Alpha_DLC", "Dip")` and `("Alpha_DLC_Eq", "T89")` traces the drift shells only once.
+          For external field models this neglects their effect on the drift shell, which can lead to small
+          deviations at L > 5. With other internal field models, the drift loss cone is traced in the requested
+          model itself.
     """
     if cache_dir == "_default_":
         cache_dir = get_cache_dir()
@@ -373,14 +373,8 @@ def _get_result(
             )
 
         case "Alpha_DLC" | "Alpha_DLC_Eq":
-            from el_paso.processing.magnetic_field_utils.dlc_lookup_table import (  # noqa: PLC0415
-                uses_dlc_lookup_table,
-            )
-
-            if uses_dlc_lookup_table(irbem_input):
-                result_dict = computed_vars | mag_utils.get_drift_loss_cone_from_lookup_table(
-                    xgeo_var, time_var, irbem_input, computed_vars
-                )
+            if _uses_igrf_drift_shell(irbem_input):
+                result_dict = _get_drift_loss_cone_of_igrf_drift_shell(xgeo_var, time_var, computed_vars, irbem_input)
             else:
                 result_dict = mag_utils.get_drift_loss_cone(xgeo_var, time_var, irbem_input)
 
@@ -686,5 +680,104 @@ def _get_local_loss_cone_angle(
         f"and southern (index 1) magnetic hemisphere using {irbem_input.magnetic_field} and options: "
         f"{irbem_input.irbem_options}."
     )
+
+    return computed_vars
+
+
+_B_M_CRIT_NAME = "B_m_crit_IGRF"
+"""Key of the critical mirror field of the IGRF drift shell in `computed_vars`. It does not depend on the requested
+magnetic field model, so all drift loss cone requests of one call share it."""
+
+
+def _uses_igrf_drift_shell(irbem_input: mag_utils.IrbemInput) -> bool:
+    """Whether the drift loss cone is taken from the drift shell of the IGRF field, i.e. IGRF is the internal field."""
+    return mag_utils.IrbemOptions(*irbem_input.irbem_options).internal_field_model == mag_utils.InternalFieldModel.IGRF
+
+
+@timed_function("Drift loss cone calculation")
+def _get_drift_loss_cone_of_igrf_drift_shell(
+    xgeo_var: Variable,
+    time_var: Variable,
+    computed_vars: dict[str, Variable],
+    irbem_input: mag_utils.IrbemInput,
+) -> dict[str, Variable]:
+    """Drift loss cone of the IGRF drift shell, converted to pitch angles with the fields of the requested model.
+
+    The drift loss cone is traced once per call, in the IGRF field without external field, and kept as the critical
+    mirror field `B_m_crit` of the drift shell, i.e. the mirror field of a marginally trapped particle. `B_m_crit` is
+    conserved along bounce and drift, so it only depends on the field line, and is shared by all requests of the call
+    under `_B_M_CRIT_NAME`. The pitch angles follow with `B_Calc` and `B_Eq` of the requested model,
+    `sin^2(Alpha_DLC) = B_Calc / B_m_crit` and `sin^2(Alpha_DLC_Eq) = B_Eq / B_m_crit`, bounded from below by the bounce
+    loss cone of that model. Both share the ratio `B_Eq / B_Calc` with which `Alpha_Eq` is mapped, so a measurement
+    inside the local drift loss cone is also inside the equatorial one.
+
+    `B_m_crit` is derived from the traced equatorial drift loss cone, `B_m_crit = B_Eq / sin^2(Alpha_DLC_Eq)` in IGRF,
+    since the local one is capped at 90 degrees wherever all locally observable pitch angles are lost.
+
+    For an external field model, its effect on the drift shell itself is neglected, which can lead to small deviations
+    at L > 5.
+    """
+    mag_field = irbem_input.magnetic_field
+
+    if _B_M_CRIT_NAME not in computed_vars:
+        # the drift shell, and with it B_m_crit, belongs to the IGRF field without external field
+        igrf_input = dataclasses.replace(irbem_input, magnetic_field=mag_utils.MagneticField.Dip)
+        traced = mag_utils.get_drift_loss_cone(xgeo_var, time_var, igrf_input)
+
+        b_eq_igrf_name = mag_utils.create_var_name("B_Eq", mag_utils.MagneticField.Dip)
+        if b_eq_igrf_name not in computed_vars:
+            computed_vars |= mag_utils.get_magequator(xgeo_var, time_var, igrf_input)
+
+        alpha_dlc_eq_igrf = traced[mag_utils.create_var_name("Alpha_DLC_Eq", mag_utils.MagneticField.Dip)]
+        b_m_crit = (
+            computed_vars[b_eq_igrf_name].get_data(u.nT).astype(np.float64)
+            / np.sin(alpha_dlc_eq_igrf.get_data(u.rad).astype(np.float64)) ** 2
+        )
+        computed_vars[_B_M_CRIT_NAME] = ep.Variable(data=b_m_crit, original_unit=u.nT)
+
+    logger.info("\tConverting drift loss cone to pitch angles of %s ...", mag_field)
+
+    names = {name: mag_utils.create_var_name(name, mag_field) for name in ("B_Calc", "B_Eq", "B_fofl")}
+    if names["B_Calc"] not in computed_vars:
+        computed_vars |= mag_utils.get_local_B_field(xgeo_var, time_var, irbem_input)
+    if names["B_Eq"] not in computed_vars:
+        computed_vars |= mag_utils.get_magequator(xgeo_var, time_var, irbem_input)
+    if names["B_fofl"] not in computed_vars:
+        computed_vars |= mag_utils.get_footpoint_atmosphere(xgeo_var, time_var, irbem_input)
+
+    b_m_crit = computed_vars[_B_M_CRIT_NAME].get_data(u.nT).astype(np.float64)
+    b_local = computed_vars[names["B_Calc"]].get_data(u.nT).astype(np.float64)
+    b_eq = computed_vars[names["B_Eq"]].get_data(u.nT).astype(np.float64)
+    # the bounce loss cone is set by the weaker of the two foot points; fmin skips one that was not found
+    b_fofl = np.fmin.reduce(computed_vars[names["B_fofl"]].get_data(u.nT).astype(np.float64), axis=1)
+
+    def pitch_angle(b_ratio: np.ndarray) -> np.ndarray:
+        return np.asin(np.sqrt(np.clip(b_ratio, 0, 1)))
+
+    # The drift loss cone is never narrower than the bounce loss cone. Where the local field line is already the
+    # weakest on its drift shell, the two coincide, and a different field model for the bounce loss cone could
+    # otherwise undercut it.
+    dlc = pitch_angle(b_local / b_m_crit)
+    dlc_eq = pitch_angle(b_eq / b_m_crit)
+    alpha_dlc = np.where(np.isfinite(dlc), np.fmax(dlc, pitch_angle(b_local / b_fofl)), np.nan)
+    alpha_dlc_eq = np.where(np.isfinite(dlc_eq), np.fmax(dlc_eq, pitch_angle(b_eq / b_fofl)), np.nan)
+
+    conversion_note = (
+        "Drift loss cone (lost below 100 km) traced by bisection over full drift shells in the IGRF field without "
+        f"external field with options {irbem_input.irbem_options}, kept as the critical mirror field B_m_crit of the "
+        f"drift shell, and converted to local and equatorial pitch angles with B_Calc and B_Eq of model "
+        f"{mag_field} (sin^2(Alpha_DLC) = B_Calc / B_m_crit, sin^2(Alpha_DLC_Eq) = B_Eq / B_m_crit), bounded from "
+        "below by the bounce loss cone of that model."
+    )
+    if mag_field != mag_utils.MagneticField.Dip:
+        conversion_note += (
+            f" The drift shell is the one of the IGRF field without external field: the effect of the external field "
+            f"of {mag_field} on the drift shell is neglected, which can lead to small deviations at L > 5."
+        )
+
+    for name, data in (("Alpha_DLC", alpha_dlc), ("Alpha_DLC_Eq", alpha_dlc_eq)):
+        var = ep.Variable(data=data, original_unit=u.rad)
+        var.metadata.add_processing_note(conversion_note)
+        computed_vars[mag_utils.create_var_name(name, mag_field)] = var
 
     return computed_vars

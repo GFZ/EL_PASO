@@ -62,39 +62,28 @@ Two loss cones are available, each both as a local pitch angle at the satellite 
   a genuine result:
   over most of the globe at low Earth orbit, every pitch angle seen locally is inside the drift loss cone.
 
-Without a lookup table (see below), the drift loss cone is found by bisection over full drift shells, which costs about a
-dozen drift shell traces per time step, so it is by far the most expensive quantity here. The trial shells of a time step
-share their field lines. *Alpha_DLC* and *Alpha_DLC_Eq* come out of the same calculation, so requesting both costs no more
-than requesting one. The IRBEM option *lstar_tolerance* sets the accuracy of the drift shells and of their lowest altitude,
-and with it how well the South Atlantic Anomaly is resolved. The stopping altitude and bisection tolerance can be set by
-calling
+The drift loss cone is found by bisection over full drift shells, which costs about a dozen drift shell traces per time
+step, so it is the most expensive quantity here. The trial shells of a time step share their field lines. The IRBEM
+option *lstar_tolerance* sets the accuracy of the drift shells and of their lowest altitude, and with it how well the South
+Atlantic Anomaly is resolved. The stopping altitude and bisection tolerance can be set by calling
 `el_paso.processing.magnetic_field_utils.get_drift_loss_cone` directly.
 
-### Drift loss cone lookup table for the IGRF field
+### Drift loss cone with external field models
 
-Whenever IGRF is the internal field model, the drift loss cone is **not** traced per time step but taken from a
-precomputed lookup table of the year, for *Dip* as well as for external field models such as *T89*.
-
-Without an external field, the IGRF field is static apart from its secular variation, so the drift loss cone only depends
-on the field line. The table holds the critical mirror field *B_m_crit* of the drift shell (the mirror field of a
-marginally trapped particle) on a grid of field lines, labelled by their foot point at 100 km in the northern magnetic
-hemisphere. Each position is traced to that foot point in the IGRF field, *B_m_crit* is interpolated there (linearly in its
-logarithm), and the pitch angles follow with the fields of the requested model from *sin²(Alpha_DLC) = B_Calc / B_m_crit*
-and *sin²(Alpha_DLC_Eq) = B_Eq / B_m_crit*, bounded from below by its bounce loss cone. This costs one field line trace
-per time step instead of a dozen drift shell traces. IGRF is held at the table epoch (2 July) for the whole year.
+Whenever IGRF is the internal field model, the drift loss cone is traced in the IGRF field **without** external field,
+for *Dip* as well as for external field models such as *T89*. The result is kept as the critical mirror field *B_m_crit*
+of the drift shell, the mirror field of a marginally trapped particle. It is conserved along bounce and drift, so it only
+depends on the field line. Each request converts it with the fields of its own model, *sin²(Alpha_DLC) = B_Calc / B_m_crit*
+and *sin²(Alpha_DLC_Eq) = B_Eq / B_m_crit*, bounded from below by the bounce loss cone of that model. The drift shells are
+therefore traced only once per call, however many models and drift loss cone variables are requested: e.g.
+*("Alpha_DLC", "Dip")* together with *("Alpha_DLC_Eq", "T89")* costs one trace.
 
 *B_m_crit* is a field strength near 100 km over the South Atlantic Anomaly, set by the internal field, so it carries over
 to external field models. Converting it with their *B_Calc* and *B_Eq* uses the same ratio *B_Eq / B_Calc* with which
 *Alpha_Eq* is mapped, so a measurement inside the local drift loss cone is also inside the equatorial one. The effect of the
 external field on the drift shell itself, which is distorted and split between day and night side at high L, is
-neglected. This can lead to small deviations at L > 5. The processing notes of both variables state the method, the
-table used and, for external field models, this caveat. For the full drift shell of an external field model, call
-`el_paso.processing.magnetic_field_utils.get_drift_loss_cone` directly.
-
-The tables are computed once per year with `scripts/compute_dlc_lookup_table.py`, e.g.
-`python scripts/compute_dlc_lookup_table.py --years 2017 2018 --num-cores 64` (about two hours on 24 cores per year),
-and stored in the *dlc_lookup_tables* subdirectory of `EL_PASO_MODEL_DATA_PATH` (default `~/.elpaso`). Years without a
-table fall back to tracing in the IGRF field per time step, with a warning. Other internal field models are always traced.
-The tables are not part of the magnetic field cache key, so pass `overwrite_cache=True` after recomputing one.
+neglected. This can lead to small deviations at L > 5. The processing notes of both variables state this. For the full
+drift shell of an external field model, call `el_paso.processing.magnetic_field_utils.get_drift_loss_cone` directly. With
+other internal field models, the drift loss cone is traced in the requested model itself.
 
 ::: el_paso.processing.compute_magnetic_field_variables

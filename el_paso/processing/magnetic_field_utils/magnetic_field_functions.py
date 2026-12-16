@@ -420,52 +420,6 @@ def get_footpoint_atmosphere(
     return {create_var_name("B_fofl", irbem_input.magnetic_field): var}
 
 
-def _get_northern_foot_point_parallel(it: int, stop_alt: float) -> NDArray[np.float64]:
-    context = _get_worker_context()
-
-    return context.model.find_foot_point(
-        context.datetimes[it], context.position_at(it), context.maginput_at(it), stop_alt=stop_alt, hemi_flag=1
-    ).x_foot
-
-
-def _get_northern_foot_point(
-    xgeo_var: ep.Variable, time_var: ep.Variable, irbem_input: IrbemInput, *, stop_alt: float = 100.0
-) -> NDArray[np.float64]:
-    """Traces the field line through every position to its foot point in the northern magnetic hemisphere.
-
-    Args:
-        xgeo_var (ep.Variable): The variable containing satellite position data in GEO coordinates.
-        time_var (ep.Variable): The variable containing the timestamps.
-        irbem_input (IrbemInput): A data class with all required IRBEM input parameters.
-        stop_alt (float, optional): Geodetic altitude of the foot point in km. Defaults to 100.
-
-    Returns:
-        NDArray[np.float64]: The foot points in GDZ coordinates (altitude in km, latitude and longitude in
-        degrees), of shape (n, 3). NaN where no foot point was found.
-    """
-    logger.info("\tCalculating northern foot point ...")
-
-    timestamps = time_var.get_data(ep.units.posixtime)
-    x_geo = xgeo_var.get_data(ep.units.RE).astype(np.float64)
-
-    datetimes = [datetime.fromtimestamp(t, tz=timezone.utc) for t in timestamps]
-
-    if len(datetimes) != len(x_geo):
-        msg = f"Encountered size mismatch for x_geo: len of x_geo data: {len(x_geo)}, requested len: {len(datetimes)}"
-        raise ValueError(msg)
-
-    results = _run_irbem_parallel(
-        partial(_get_northern_foot_point_parallel, stop_alt=stop_alt),
-        irbem_input,
-        datetimes,
-        sysaxes=ep.IRBEM_SYSAXIS_GEO,
-        desc="Calculating northern foot point",
-        x_geo=x_geo,
-    )
-
-    return np.asarray(results, dtype=np.float64).reshape(-1, 3)
-
-
 def _get_drift_loss_cone_parallel(it: int, stop_alt: float, dlc_tol: float) -> tuple[float, float, int]:
     context = _get_worker_context()
 
