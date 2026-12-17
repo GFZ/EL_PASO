@@ -33,7 +33,6 @@ MAG_FIELD_BY_RECIPE: dict[str, MagneticFieldLiteral] = {
     "lanl_geogrid_mpa_electrons": "TS04",
     "lanl_geogrid_mpa_ions": "OP77",
     "gps": "Dip",
-    "elfin_epd_electrons": "T01",
     "gssc_emu_electrons": "T01s",
     "gssc_emu_electrons_omm_positions": "Dip",
     "gssc_emu_protons": "T89",

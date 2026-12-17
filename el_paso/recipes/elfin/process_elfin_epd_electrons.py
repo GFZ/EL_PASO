@@ -94,8 +94,10 @@ def process_elfin_epd_electrons(
     the loss-cone angle and the GEI position, time-bins all variables to a common cadence,
     applies a lower bound threshold to the flux, computes the xGEO and geographic positions,
     computes magnetic-field-related quantities (B field, equatorial pitch angle, L_m, MLT,
-    loss-cone angles, etc.) with the given magnetic field model via IRBEM, and saves all
-    resulting variables using the daily saving strategy.
+    bounce and drift loss-cone angles, etc.) with the given magnetic field model via IRBEM, and saves
+    all resulting variables using the daily saving strategy. Alpha_DLC is calculated in the IGRF field
+    without external field model, independent of `mag_field`, while Alpha_DLC_Eq is mapped to the
+    equator with `mag_field`, consistently with Alpha_Eq.
 
     Args:
         start_time (datetime): Start of the time range to process.
@@ -221,6 +223,8 @@ def process_elfin_epd_electrons(
         ("Alpha_Eq", mag_field),
         ("Alpha_LC_Eq", mag_field),
         ("Alpha_LC", mag_field),
+        ("Alpha_DLC", "Dip"),
+        ("Alpha_DLC_Eq", mag_field),
         ("InvK", mag_field),
         ("InvMu", mag_field),
     ]
@@ -247,6 +251,8 @@ def process_elfin_epd_electrons(
         "Alpha_Eq": magnetic_field_variables["Alpha_Eq_" + mag_field],
         "Alpha_LC": magnetic_field_variables["Alpha_LC_" + mag_field],
         "Alpha_LC_Eq": magnetic_field_variables["Alpha_LC_Eq_" + mag_field],
+        "Alpha_DLC": magnetic_field_variables["Alpha_DLC_Dip"],
+        "Alpha_DLC_Eq": magnetic_field_variables["Alpha_DLC_Eq_" + mag_field],
         "R_Eq": magnetic_field_variables["R_Eq_" + mag_field],
         "L_m": magnetic_field_variables["L_m_" + mag_field],
         "MLT": magnetic_field_variables["MLT_" + mag_field],

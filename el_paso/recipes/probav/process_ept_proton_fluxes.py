@@ -102,9 +102,11 @@ def process_ept_proton_fluxes(
     local pitch angle is folded around 90 degrees, the timestamps are converted to POSIX time, and
     center energies are computed from a fixed set of energy limits. The data is then time-binned to
     `bin_cadence`, the spacecraft position is transformed from spherical to GEO coordinates, and
-    magnetic field model quantities (B_Calc, B_Eq, MLT_Eq, R_Eq, Alpha_Eq, L_m) are computed using
-    `mag_field`. The resulting variables are saved to disk (appending to existing files) using a
-    GFZ and/or NetCDF daily LEO/RB saving strategy depending on `save_strategy`.
+    magnetic field model quantities (B_Calc, B_Eq, MLT_Eq, R_Eq, Alpha_Eq, L_m, Alpha_LC, Alpha_LC_Eq,
+    Alpha_DLC, Alpha_DLC_Eq) are computed using `mag_field`. Alpha_DLC is calculated in the IGRF field
+    without external field model, independent of `mag_field`, while Alpha_DLC_Eq is mapped to the
+    equator with `mag_field`, consistently with Alpha_Eq. The resulting variables are saved to disk
+    (appending to existing files) using a GFZ and/or NetCDF daily LEO/RB saving strategy depending on `save_strategy`.
 
     Args:
         start_time (datetime): Start of the time range to process.
@@ -305,6 +307,10 @@ def process_ept_proton_fluxes(
         ("R_Eq", mag_field),
         ("Alpha_Eq", mag_field),
         ("L_m", mag_field),
+        ("Alpha_LC", mag_field),
+        ("Alpha_LC_Eq", mag_field),
+        ("Alpha_DLC", "Dip"),
+        ("Alpha_DLC_Eq", mag_field),
     ]
 
     if calculate_Lstar:
@@ -336,6 +342,10 @@ def process_ept_proton_fluxes(
         "L_m": magnetic_field_variables[f"L_m_{mag_field}"],
         "B_Calc": magnetic_field_variables[f"B_Calc_{mag_field}"],
         "B_Eq": magnetic_field_variables[f"B_Eq_{mag_field}"],
+        "Alpha_LC": magnetic_field_variables[f"Alpha_LC_{mag_field}"],
+        "Alpha_LC_Eq": magnetic_field_variables[f"Alpha_LC_Eq_{mag_field}"],
+        "Alpha_DLC": magnetic_field_variables["Alpha_DLC_Dip"],
+        "Alpha_DLC_Eq": magnetic_field_variables[f"Alpha_DLC_Eq_{mag_field}"],
         "Position": variables["xGEO"],
     }
 

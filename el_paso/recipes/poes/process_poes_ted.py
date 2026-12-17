@@ -75,9 +75,11 @@ def process_poes_ted_electron(
     the given time cadence. The two local pitch angles (0 and 30 degrees relative to the
     spacecraft) are stacked into a single pitch-angle variable and folded into the 0-90 degree
     range, and the geodetic position is converted to GEO and spherical GEO coordinates. The
-    magnetic field quantities (B_Calc, MLT, B_Eq, R_Eq, Alpha_Eq, Alpha_LC, Alpha_LC_Eq, and
-    optionally L_star and L_m) are computed and the resulting variables are saved using a daily
-    LEO saving strategy.
+    magnetic field quantities (B_Calc, MLT, B_Eq, R_Eq, Alpha_Eq, Alpha_LC, Alpha_LC_Eq, Alpha_DLC,
+    Alpha_DLC_Eq, and optionally L_star and L_m) are computed and the resulting variables are saved
+    using a daily LEO saving strategy. Alpha_DLC is calculated in the IGRF field without external field
+    model, independent of `mag_field`, while Alpha_DLC_Eq is mapped to the equator with `mag_field`,
+    consistently with Alpha_Eq.
 
     Args:
         start_time (datetime): Start of the time interval to process.
@@ -230,6 +232,8 @@ def process_poes_ted_electron(
         ("Alpha_Eq", mag_field),
         ("Alpha_LC", mag_field),
         ("Alpha_LC_Eq", mag_field),
+        ("Alpha_DLC", "Dip"),
+        ("Alpha_DLC_Eq", mag_field),
     ]
 
     if calculate_Lstar:
@@ -264,6 +268,8 @@ def process_poes_ted_electron(
         "Position_geo_lon": variables["geo_lon"],
         "Alpha_LC": magnetic_field_variables[f"Alpha_LC_{mag_field}"],
         "Alpha_LC_Eq": magnetic_field_variables[f"Alpha_LC_Eq_{mag_field}"],
+        "Alpha_DLC": magnetic_field_variables["Alpha_DLC_Dip"],
+        "Alpha_DLC_Eq": magnetic_field_variables[f"Alpha_DLC_Eq_{mag_field}"],
     }
 
     if calculate_Lstar:

@@ -230,7 +230,8 @@ def test_replot_drift_loss_cone_map() -> None:
         grid[in_band] = values
         return grid.reshape(lon_grid.shape)
 
-    lc = on_grid(out["Alpha_LC_Dip"].get_data(u.deg))
+    # the bounce loss cone of the weaker foot point, the larger of the two hemispheres' values
+    lc = on_grid(np.fmax.reduce(out["Alpha_LC_Dip"].get_data(u.deg).astype(np.float64), axis=1))
     dlc = on_grid(out["Alpha_DLC_Dip"].get_data(u.deg))
     lm_grid = np.where(in_band, lm, np.nan).reshape(lon_grid.shape)
 
