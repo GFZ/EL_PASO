@@ -80,10 +80,12 @@ jobs:
       matrix:
         python-version: ["3.12", "3.13", "3.14"]
         os: [ubuntu-latest]
+        # TODO: macOS arm64 (macos-latest) is disabled, check back again Jan-Feb 2027:
+        # https://github.com/orgs/community/discussions/211885#discussioncomment-20363545
         # PyHC standard 4 (operating system support): macOS runs the same tests, on one Python version.
-        include:
-          - os: macos-latest
-            python-version: "3.12"
+        # include:
+          # - os: macos-latest
+            # python-version: "3.12"
     runs-on: ${{ matrix.os }}
     env:
       # Pull requests run only the minimal tests, except for the runs started by adding a label:
