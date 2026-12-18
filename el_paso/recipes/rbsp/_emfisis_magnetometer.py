@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 GFZ Helmholtz Centre for Geosciences
 # SPDX-FileContributor: Bernhard Haas
+# SPDX-FileContributor: Sahil Jhawar
 #
 # SPDX-License-Identifier: Apache-2.0
 
@@ -13,6 +14,7 @@ import numpy as np
 from astropy import units as u
 
 import el_paso as ep
+from el_paso.recipes import _global_attributes as global_attributes
 from el_paso.recipes.rbsp import RBSPSatellite
 
 if TYPE_CHECKING:
@@ -105,6 +107,7 @@ def compute_observed_B_variables(
         data_path=Path(raw_data_path),
         file_name_stem=emfisis_magnetometer_file_name_stem(satellite),
         extraction_infos=extraction_infos,
+        global_attribute_infos=global_attributes.ISTP_WITH_RULES_OF_USE,
     )
 
     # all three flags are 0 for valid data; invalid samples carry a negative magnitude (-99999.9)
