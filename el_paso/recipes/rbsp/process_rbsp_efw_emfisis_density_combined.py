@@ -15,6 +15,7 @@ import numpy as np
 from astropy import units as u
 
 import el_paso as ep
+from el_paso.recipes import _global_attributes as global_attributes
 from el_paso.recipes.rbsp import RBSPSatellite
 from el_paso.recipes.solar_wind_indices.process_solar_wind_indices import process_solar_wind_indices
 
@@ -276,6 +277,7 @@ def _get_efw_variables(
         data_path=raw_data_path,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=global_attributes.ISTP_WITH_RULES_OF_USE,
     )
 
     variables["xGSE"].truncate(variables["Epoch"], start_time, end_time)
@@ -316,6 +318,7 @@ def _get_emfisis_variables(
         data_path=raw_data_path,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=global_attributes.ISTP_WITH_RULES_OF_USE,
     )
 
     variables["Density"].truncate(variables["Epoch"], start_time, end_time)

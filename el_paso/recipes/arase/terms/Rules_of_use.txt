@@ -1,0 +1,4 @@
+The ERG Space Weather Data (ERG-SWx data) are not calibrated for the scientific researches. The ERG Science Data distributed from the ERG Science Center should be used for the scientific researches.
+The ERG-SWx data user should obey 'Terms of services for space weather data (SEES)' regarding the purpose of using the data, presentation/publication to the public, data distribution and other subjects. For a publication or presentation in which some or all of the ERG-SWx data are used, please contact at https://sees.tksc.jaxa.jp/fw/dfw/SEES/English/YourMessage/your_message_e.shtml
+Any inquiry about Space Weather Data (SEES) should be made through the inquiry form on the SEES Webpage (http://sees.tksc.jaxa.jp/).
+The ERG-SWx data format and data quality is found in User's guide for Arase(ERG) space weather data

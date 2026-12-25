@@ -16,6 +16,7 @@ from astropy import units as u
 from astropy.coordinates import GCRS, ITRS, CartesianRepresentation
 
 import el_paso as ep
+from el_paso.recipes import _global_attributes as global_attributes
 from el_paso.recipes.esa import ESAGSSCSatellite
 from el_paso.recipes.esa._gssc_emu_omm import fill_invalid_positions_from_omm
 from el_paso.recipes.solar_wind_indices.process_solar_wind_indices import process_solar_wind_indices
@@ -178,6 +179,7 @@ def process_gssc_emu_electrons(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=global_attributes.ISTP_WITH_RULES_OF_USE,
     )
 
     variables["Epoch"].convert_to_unit(ep.units.posixtime)
