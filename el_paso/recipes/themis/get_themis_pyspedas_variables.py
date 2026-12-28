@@ -77,11 +77,13 @@ def get_themis_position_geo(
         dict[str, ep.Variable]: The "Epoch" time base and the GEO position "xGEO", in Earth radii.
     """
     probe = str(satellite)
-    load_with_local_fallback(
-        themis.state, trange=build_trange(start_time, end_time), probe=probe, get_support_data=True
-    )
-
     pos_var_name = f"th{probe}_pos_gsm"
+
+    # Only the position is needed. Without support data pyspedas also skips building the spin model,
+    # whose variables have no records in some state files, which pyspedas before 2.3 cannot read.
+    load_with_local_fallback(
+        themis.state, trange=build_trange(start_time, end_time), probe=probe, varnames=[pos_var_name]
+    )
 
     time_var = tplot_to_time_variable(pos_var_name)
     pos_gsm_var = tplot_to_variable(pos_var_name, u.km)

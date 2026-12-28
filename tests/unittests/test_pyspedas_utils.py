@@ -195,6 +195,7 @@ class _FakeLoader:
 
 @pytest.mark.minimal
 @pytest.mark.standard
+@pytest.mark.usefixtures("enable_downloads")
 def test_load_with_local_fallback_updates_then_loads_local_files() -> None:
     loader = _FakeLoader()
 
@@ -209,6 +210,7 @@ def test_load_with_local_fallback_updates_then_loads_local_files() -> None:
 
 @pytest.mark.minimal
 @pytest.mark.standard
+@pytest.mark.usefixtures("enable_downloads")
 def test_load_with_local_fallback_loads_local_files_if_update_fails(caplog: pytest.LogCaptureFixture) -> None:
     loader = _FakeLoader(fail_download=True)
 
@@ -217,6 +219,30 @@ def test_load_with_local_fallback_loads_local_files_if_update_fails(caplog: pyte
     assert loaded == ["tha_fgs_gse"]
     assert loader.calls[-1] == {"probe": "a", "no_update": True}
     assert "using previously downloaded files only" in caplog.text
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
+@pytest.mark.usefixtures("disable_downloads")
+def test_load_with_local_fallback_skips_download_if_env_flag_set() -> None:
+    loader = _FakeLoader()
+
+    loaded = load_with_local_fallback(loader, probe="a")
+
+    assert loaded == ["tha_fgs_gse"]
+    assert loader.calls == [{"probe": "a", "no_update": True}]
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
+@pytest.mark.usefixtures("enable_downloads")
+def test_load_with_local_fallback_skips_download_if_skip_download_set(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ep, "skip_download", True)
+    loader = _FakeLoader()
+
+    load_with_local_fallback(loader, probe="a")
+
+    assert loader.calls == [{"probe": "a", "no_update": True}]
 
 
 @pytest.mark.minimal

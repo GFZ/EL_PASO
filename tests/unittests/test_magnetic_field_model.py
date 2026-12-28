@@ -131,14 +131,18 @@ def test_drift_loss_cone_equals_bounce_loss_cone_in_centred_dipole():
         time_var, xgeo_var, LOSS_CONE_REQUEST, irbem_options, num_cores=4, cache_dir=None
     )
 
+    # Both hemispheres' foot points of a centred dipole field line have the same field strength.
+    lc_eq = out["Alpha_LC_Eq_Dip"].get_data("deg")
+    assert lc_eq.shape == (4, 2)
+    np.testing.assert_allclose(lc_eq[:, 0], lc_eq[:, 1], rtol=1e-3)
+
     # half the default bisection tolerance of 0.1 degrees, plus a little slack
     np.testing.assert_allclose(
-        out["Alpha_DLC_Eq_Dip"].get_data("deg"), out["Alpha_LC_Eq_Dip"].get_data("deg"), rtol=0, atol=0.06
+        out["Alpha_DLC_Eq_Dip"].get_data("deg"), np.fmax.reduce(lc_eq, axis=1), rtol=0, atol=0.06
     )
 
 
-@pytest.mark.minimal
-@pytest.mark.standard
+@pytest.mark.standard  # traces drift shells, too slow for the minimal tests
 def test_drift_loss_cone_in_igrf():
     # Two points under the South Atlantic Anomaly and two well away from it.
     time_var, xgeo_var = _leo_request([(-40, -20), (-33, 10), (55, 100), (-55, 150)])
@@ -150,8 +154,10 @@ def test_drift_loss_cone_in_igrf():
 
     dlc = out["Alpha_DLC_Dip"].get_data("deg")
     dlc_eq = out["Alpha_DLC_Eq_Dip"].get_data("deg")
-    lc = out["Alpha_LC_Dip"].get_data("deg")
-    lc_eq = out["Alpha_LC_Eq_Dip"].get_data("deg")
+    # one bounce loss cone per hemisphere; particles are lost within a bounce inside either, i.e. the larger one
+    assert out["Alpha_LC_Dip"].get_data("deg").shape == (4, 2)
+    lc = np.fmax.reduce(out["Alpha_LC_Dip"].get_data("deg"), axis=1)
+    lc_eq = np.fmax.reduce(out["Alpha_LC_Eq_Dip"].get_data("deg"), axis=1)
 
     assert np.isfinite(dlc).all()
     assert np.isfinite(dlc_eq).all()
@@ -207,8 +213,7 @@ def test_lm_keeps_magnitude_of_flagged_values():
     np.testing.assert_allclose(out["L_m_Dip"].get_data()[:, 0], np.abs(raw_lm))
 
 
-@pytest.mark.minimal
-@pytest.mark.standard
+@pytest.mark.standard  # traces drift shells for the IRBEM reference, too slow for the minimal tests
 def test_loss_cone_uses_weaker_foot_point():
     # A particle is lost if it mirrors below 100 km in either hemisphere, so Alpha_LC is set by the weaker of the two
     # foot point fields. IRBEM's drift_loss_cone computes the same bounce loss cone independently, in Fortran.
@@ -233,6 +238,99 @@ def test_loss_cone_uses_weaker_foot_point():
         {"Kp": np.zeros(len(x_geo))},
     )
 
-    np.testing.assert_allclose(out["Alpha_LC_Dip"].get_data(u.deg), reference.alpha_blc_loc, rtol=0, atol=1e-4)
-    np.testing.assert_allclose(out["Alpha_LC_Eq_Dip"].get_data(u.deg), reference.alpha_blc_eq, rtol=0, atol=1e-4)
-    np.testing.assert_allclose(out["Alpha_LC_Dip"].get_data(u.deg)[:2], 90)
+    # one value per magnetic hemisphere (north, south); the larger one belongs to the weaker foot point
+    lc = out["Alpha_LC_Dip"].get_data(u.deg)
+    lc_eq = out["Alpha_LC_Eq_Dip"].get_data(u.deg)
+    assert lc.shape == lc_eq.shape == (5, 2)
+
+    np.testing.assert_allclose(np.fmax.reduce(lc, axis=1), reference.alpha_blc_loc, rtol=0, atol=1e-4)
+    np.testing.assert_allclose(np.fmax.reduce(lc_eq, axis=1), reference.alpha_blc_eq, rtol=0, atol=1e-4)
+    # only the southern end, in the anomaly, takes the whole locally observed distribution
+    np.testing.assert_allclose(lc[:2, 1], 90)
+    assert (lc[:2, 0] < 90).all()
+
+
+def _inner_magnetosphere_request() -> tuple[ep.Variable, ep.Variable]:
+    """Time and position variables for points at 3 Earth radii, at several latitudes (degrees)."""
+    radius = 3.0
+    lat = np.radians([0.0, 10.0, -20.0, 30.0])
+    lon = np.radians([0.0, 90.0, 180.0, 270.0])
+    x_geo = np.column_stack(
+        [radius * np.cos(lat) * np.cos(lon), radius * np.cos(lat) * np.sin(lon), radius * np.sin(lat)]
+    )
+    epoch = datetime(2021, 1, 1, tzinfo=timezone.utc).timestamp()
+    time_var = ep.Variable(data=np.full(len(x_geo), epoch), original_unit=ep.units.posixtime)
+    xgeo_var = ep.Variable(data=x_geo, original_unit=ep.units.RE)
+    return time_var, xgeo_var
+
+
+def _gyrofrequency(b_nt: np.ndarray) -> np.ndarray:
+    # e * B / (2 * pi * m_e) is about 28 Hz per nT
+    return 1.602176634e-19 * b_nt * 1e-9 / (2 * np.pi * 9.1093837015e-31)
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
+def test_electron_gyrofrequency_from_modelled_field():
+    time_var, xgeo_var = _inner_magnetosphere_request()
+
+    out = ep.processing.compute_magnetic_field_variables(
+        time_var,
+        xgeo_var,
+        [("f_ce", "Dip"), ("f_ce_Eq", "Dip"), ("B_Calc", "Dip"), ("B_Eq", "Dip")],
+        irbem.IrbemOptions(),
+        num_cores=2,
+        cache_dir=None,
+    )
+
+    f_ce = out["f_ce_Dip"].get_data(u.Hz)
+    f_ce_eq = out["f_ce_Eq_Dip"].get_data(u.Hz)
+
+    np.testing.assert_allclose(f_ce, _gyrofrequency(out["B_Calc_Dip"].get_data(u.nT)), rtol=1e-6)
+    np.testing.assert_allclose(f_ce_eq, _gyrofrequency(out["B_Eq_Dip"].get_data(u.nT)), rtol=1e-6)
+    # The field is weakest at the magnetic equator of a field line.
+    assert (f_ce_eq <= f_ce * (1 + 1e-6)).all()
+    # About 30 kHz for the point near the equator at 3 Earth radii (B ~ 30000 nT / 27, at 28 Hz per nT).
+    assert 20e3 < f_ce_eq[0] < 40e3
+
+
+@pytest.mark.standard
+@pytest.mark.parametrize("variable", ["f_ce", "f_ce_Eq"])
+def test_electron_gyrofrequency_computes_the_field_it_needs(variable: str):
+    # Requested alone, f_ce must compute B_Calc (and f_ce_Eq must compute B_Eq) itself.
+    time_var, xgeo_var = _inner_magnetosphere_request()
+
+    out = ep.processing.compute_magnetic_field_variables(
+        time_var, xgeo_var, [(variable, "Dip")], irbem.IrbemOptions(), num_cores=1, cache_dir=None
+    )
+
+    f_ce = out[f"{variable}_Dip"]
+    assert f_ce.metadata.unit == u.Hz
+    assert np.isfinite(f_ce.get_data()).all()
+    assert "gyrofrequency" in f_ce.metadata.processing_notes
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
+def test_mirror_point_field_follows_from_local_pitch_angle():
+    # Conservation of the first invariant along the field line: B_mirr = B_local / sin^2(alpha_local), in any field.
+    time_var, xgeo_var = _inner_magnetosphere_request()
+    pitch_angles_deg = np.array([90.0, 60.0, 45.0, 30.0])
+    pa_local_var = ep.Variable(data=np.tile(pitch_angles_deg, (4, 1)), original_unit=u.deg)
+
+    out = ep.processing.compute_magnetic_field_variables(
+        time_var,
+        xgeo_var,
+        [("B_mirr", "Dip"), ("B_Calc", "Dip")],
+        irbem.IrbemOptions(),
+        num_cores=2,
+        pa_local_var=pa_local_var,
+        cache_dir=None,
+    )
+
+    b_mirr = out["B_mirr_Dip"].get_data(u.nT)
+    b_local = out["B_Calc_Dip"].get_data(u.nT)
+
+    assert b_mirr.shape == (4, 4)
+    expected = b_local[:, np.newaxis] / np.sin(np.radians(pitch_angles_deg))[np.newaxis, :] ** 2
+    np.testing.assert_allclose(b_mirr, expected, rtol=1e-3)

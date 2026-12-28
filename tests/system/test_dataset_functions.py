@@ -11,7 +11,6 @@ work correctly on real data. No network access is needed.
 """
 
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 import el_paso as ep
 import numpy as np
@@ -19,7 +18,8 @@ import pytest
 from el_paso.dataset import GFZDataSet
 from el_paso.dataset.identify_orbits import Trajectory
 
-_PROCESSED = Path(__file__).parent / "data" / "processed"
+from tests.system.helpers import REFERENCE_DATA
+
 _START = datetime(2017, 9, 8, tzinfo=timezone.utc)
 _END = _START + timedelta(days=0.4, seconds=-1)
 
@@ -30,7 +30,7 @@ def rbsp_dataset() -> GFZDataSet:
         start_time=_START,
         end_time=_END,
         saving_strategy=ep.saving_strategies.MonthlyRBStrategy(
-            _PROCESSED,
+            REFERENCE_DATA,
             "RBSP",
             "rbspa",
             "ect_combined",

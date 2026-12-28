@@ -6,6 +6,7 @@
 import csv
 import importlib
 import os
+import time
 from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
@@ -236,6 +237,117 @@ def test_download_omm_missing_credentials(monkeypatch: pytest.MonkeyPatch, tmp_p
             end_time=datetime(2024, 1, 2, tzinfo=timezone.utc),
             save_path=tmp_path,
         )
+
+
+_CELESTRAK_CSV = (
+    "OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,"
+    "MEAN_ANOMALY,EPHEMERIS_TYPE,CLASSIFICATION_TYPE,NORAD_CAT_ID,ELEMENT_SET_NO,REV_AT_EPOCH,BSTAR,"
+    "MEAN_MOTION_DOT,MEAN_MOTION_DDOT\n"
+    "ISS (ZARYA),1998-067A,2026-12-14T01:00:00.000000,15.5,0.0003,51.6,68.6,343.4,78.0,0,U,25544,999,43247,"
+    "0.0003,0.0002,0\n"
+    "GALILEO 24 (265),2014-050B,2026-12-14T02:00:00.000000,1.7,0.0003,56.0,10.0,20.0,30.0,0,U,40128,999,10,"
+    "0,0,0\n"
+)
+
+
+def _patch_celestrak_returning(monkeypatch: pytest.MonkeyPatch, csv_text: str) -> list[str]:
+    """Patch `requests.get` to serve `csv_text`; return the requested URLs."""
+    download_omm_mod = importlib.import_module("el_paso.download_omm")
+    requested_urls: list[str] = []
+
+    def fake_get(url: str, **_kwargs: object) -> MagicMock:
+        requested_urls.append(url)
+        response = MagicMock()
+        response.status_code = 200
+        response.text = csv_text
+        response.raise_for_status = lambda: None
+        return response
+
+    monkeypatch.setattr(download_omm_mod.requests, "get", fake_get)
+    return requested_urls
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
+def test_download_omm_realtime_uses_celestrak_without_credentials(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("SPACETRACK_USER", raising=False)
+    monkeypatch.delenv("SPACETRACK_PASS", raising=False)
+    requested_urls = _patch_celestrak_returning(monkeypatch, _CELESTRAK_CSV)
+
+    ep.download_omm(norad_ids="25544", save_path=tmp_path)
+
+    assert requested_urls == ["https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=csv"]
+
+    # the whole catalog is cached, but only the requested satellite is written out
+    assert (tmp_path / "celestrak_active.csv").read_text() == _CELESTRAK_CSV
+    written = [p for p in tmp_path.glob("*/omm_*.csv")]
+    assert [p.parent.name for p in written] == ["ISS"]
+
+    with written[0].open(newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert [row["NORAD_CAT_ID"] for row in rows] == ["25544"]
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
+def test_download_omm_realtime_cache_is_shared_between_satellites_and_reused(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    requested_urls = _patch_celestrak_returning(monkeypatch, _CELESTRAK_CSV)
+
+    ep.download_omm(norad_ids="25544", save_path=tmp_path)
+    ep.download_omm(norad_ids="40128", save_path=tmp_path)
+
+    # second call (another satellite) is served from the cached catalog
+    assert len(requested_urls) == 1
+    assert sorted(p.parent.name for p in tmp_path.glob("*/omm_*.csv")) == ["GALILEO_24", "ISS"]
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
+def test_download_omm_realtime_refetches_after_two_hours(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    requested_urls = _patch_celestrak_returning(monkeypatch, _CELESTRAK_CSV)
+
+    ep.download_omm(norad_ids="25544", save_path=tmp_path)
+
+    cache_file = tmp_path / "celestrak_active.csv"
+    three_hours_ago = time.time() - 3 * 3600
+    os.utime(cache_file, (three_hours_ago, three_hours_ago))
+
+    ep.download_omm(norad_ids="25544", save_path=tmp_path)
+
+    assert len(requested_urls) == 2
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
+@pytest.mark.parametrize("has_stale_cache", [True, False])
+def test_download_omm_realtime_download_failure(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *, has_stale_cache: bool
+) -> None:
+    if has_stale_cache:
+        cache_file = tmp_path / "celestrak_active.csv"
+        cache_file.write_text(_CELESTRAK_CSV)
+        three_hours_ago = time.time() - 3 * 3600
+        os.utime(cache_file, (three_hours_ago, three_hours_ago))
+
+    download_omm_mod = importlib.import_module("el_paso.download_omm")
+
+    def failing_get(_url: str, **_kwargs: object) -> None:
+        msg = "offline"
+        raise requests.exceptions.ConnectionError(msg)
+
+    monkeypatch.setattr(download_omm_mod.requests, "get", failing_get)
+
+    if has_stale_cache:
+        # falls back to the stale cache
+        ep.download_omm(norad_ids="25544", save_path=tmp_path)
+        assert (tmp_path / "ISS").is_dir()
+    else:
+        with pytest.raises(requests.exceptions.ConnectionError):
+            ep.download_omm(norad_ids="25544", save_path=tmp_path)
 
 
 @pytest.mark.minimal

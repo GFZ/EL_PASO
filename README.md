@@ -248,6 +248,8 @@ Use this only when you intend to intentionally update the stored reference outpu
 
 Please read our comprehensive [contribution guide](CONTRIBUTING.md) before submitting a pull request.
 
+Everyone taking part in EL-PASO is expected to follow our [Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## Citation
 
 If you use `EL-PASO` in your research, please cite the associated paper:

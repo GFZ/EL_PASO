@@ -7,3 +7,8 @@
 [default]
 copyright = "GFZ Helmholtz Centre for Geosciences"
 license = 'Apache-2.0'
+
+[[rules]]
+paths = ["CODE_OF_CONDUCT.md"]
+copyright = "GFZ Helmholtz Centre for Geosciences"
+license = "CC-BY-SA-4.0"

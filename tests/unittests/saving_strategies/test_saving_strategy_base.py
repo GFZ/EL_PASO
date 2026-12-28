@@ -205,3 +205,211 @@ def test_repr_returns_string() -> None:
     result = repr(strategy)
     assert isinstance(result, str)
     assert "_StubStrategy" in result
+
+
+# ── _merge_and_sort_data: data alignment and errors ───────────────────────────
+
+
+@pytest.mark.standard
+def test_merge_replaces_overlapping_values_of_time_dependent_variables() -> None:
+    strategy = _StubStrategy()
+    merged = strategy._merge_and_sort_data(
+        {"time": np.array([1.0, 2.0, 3.0]), "Flux": np.array([[10.0], [20.0], [30.0]])},
+        {"Epoch": np.array([3.0, 4.0]), "FEDU": np.array([[33.0], [40.0]])},
+    )
+    np.testing.assert_array_equal(merged["Epoch"], [1.0, 2.0, 3.0, 4.0])
+    np.testing.assert_array_equal(merged["FEDU"], [10.0, 20.0, 33.0, 40.0])
+
+
+@pytest.mark.standard
+def test_merge_rejects_unknown_existing_variable() -> None:
+    strategy = _StubStrategy()
+    with pytest.raises(ValueError, match="internal name for variable: not_a_standard_name"):
+        strategy._merge_and_sort_data(
+            {"time": np.array([1.0]), "not_a_standard_name": np.array([1.0])},
+            {"Epoch": np.array([2.0])},
+        )
+
+
+@pytest.mark.standard
+@pytest.mark.parametrize(
+    ("existing_flux", "new_flux", "match"),
+    [
+        (np.ones((2, 3, 4)), np.ones((1, 3)), "ndim mismatch"),
+        (np.ones((2, 3)), np.ones((1, 4)), "shape mismatch"),
+    ],
+)
+def test_merge_rejects_incompatible_shapes(existing_flux: np.ndarray, new_flux: np.ndarray, match: str) -> None:
+    strategy = _StubStrategy()
+    with pytest.raises(ValueError, match=match):
+        strategy._merge_and_sort_data(
+            {"time": np.array([1.0, 2.0]), "Flux": existing_flux},
+            {"Epoch": np.array([3.0]), "FEDU": new_flux},
+        )
+
+
+@pytest.mark.standard
+def test_merge_rejects_duplicate_times_in_new_data() -> None:
+    strategy = _StubStrategy()
+    with pytest.raises(ValueError, match="not unique"):
+        strategy._merge_and_sort_data(
+            {"time": np.array([1.0])},
+            {"Epoch": np.array([2.0, 2.0])},
+        )
+
+
+@pytest.mark.standard
+@pytest.mark.parametrize("existing_key", ["FEDU", "Flux"])  # metadata loaded from a file uses standard names
+def test_merge_unions_source_files_of_appended_variables(existing_key: str) -> None:
+    strategy = _StubStrategy()
+    merged = strategy._merge_and_sort_data(
+        {"time": np.array([1.0]), "metadata": {existing_key: {"source_files": ["a.cdf", "b.cdf"]}}},
+        {"Epoch": np.array([2.0]), "metadata": {"FEDU": {"source_files": ["b.cdf", "c.cdf"], "unit": "x"}}},
+    )
+    assert merged["metadata"]["FEDU"] == {"source_files": ["a.cdf", "b.cdf", "c.cdf"], "unit": "x"}
+
+
+@pytest.mark.standard
+def test_merge_keeps_metadata_when_only_one_side_has_it() -> None:
+    strategy = _StubStrategy()
+    merged = strategy._merge_and_sort_data(
+        {"time": np.array([1.0]), "metadata": {"source": "old"}},
+        {"Epoch": np.array([2.0])},
+    )
+    assert merged["metadata"] == {"source": "old"}
+
+
+@pytest.mark.standard
+def test_merge_combines_global_metadata() -> None:
+    strategy = _StubStrategy()
+    merged = strategy._merge_and_sort_data(
+        {"time": np.array([1.0]), "global_metadata": {"source_files": ["a.cdf"]}},
+        {"Epoch": np.array([2.0]), "global_metadata": {"source_files": ["b.cdf"]}},
+    )
+    assert "global_metadata" in merged
+
+
+# ── append_data ───────────────────────────────────────────────────────────────
+
+
+def _save_h5(strategy: _StubStrategy, path: Path, epoch: list[float], flux: list[float]) -> None:
+    ep.utils.write_h5_file(
+        path,
+        {"Epoch": np.array(epoch), "FEDU": np.array(flux)[:, np.newaxis], "metadata": {}},
+        strategy.data_standard,
+    )
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
+def test_append_data_merges_into_existing_file(tmp_path: Path) -> None:
+    strategy = _StubStrategy()
+    path = tmp_path / "out.h5"
+    _save_h5(strategy, path, [1.0, 2.0], [10.0, 20.0])
+
+    strategy.append_data(path, {"Epoch": np.array([2.0, 3.0]), "FEDU": np.array([[22.0], [30.0]]), "metadata": {}})
+
+    loaded = ep.utils.load_h5_data(path)
+    np.testing.assert_array_equal(np.ravel(loaded["time"]), [1.0, 2.0, 3.0])
+    np.testing.assert_array_equal(np.ravel(loaded["Flux"]), [10.0, 22.0, 30.0])
+    assert [p.name for p in tmp_path.iterdir()] == ["out.h5"]  # no temporary file left behind
+
+
+@pytest.mark.standard
+def test_append_data_requires_existing_file(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError, match="does not exist"):
+        _StubStrategy().append_data(tmp_path / "missing.h5", {"Epoch": np.array([1.0])})
+
+
+@pytest.mark.standard
+def test_append_data_without_new_times_leaves_file_untouched(tmp_path: Path) -> None:
+    path = tmp_path / "out.h5"
+    path.write_bytes(b"not read")
+    new_data = {"Epoch": np.array([])}
+
+    assert _StubStrategy().append_data(path, new_data) is new_data
+    assert path.read_bytes() == b"not read"
+
+
+@pytest.mark.standard
+def test_append_data_rejects_netcdf_without_unlimited_time(tmp_path: Path) -> None:
+    import netCDF4  # noqa: PLC0415
+
+    path = tmp_path / "out.nc"
+    with netCDF4.Dataset(path, "w") as file:
+        file.createDimension("Epoch", 2)
+
+    with pytest.raises(ValueError, match="unlimited 'Epoch' dimension"):
+        _StubStrategy().append_data(path, {"Epoch": np.array([3.0])})
+
+
+@pytest.mark.standard
+def test_append_data_removes_temporary_file_when_writing_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import el_paso.saving_strategy as saving_strategy_module  # noqa: PLC0415
+
+    strategy = _StubStrategy()
+    path = tmp_path / "out.h5"
+    _save_h5(strategy, path, [1.0], [10.0])
+    original = path.read_bytes()
+
+    def failing_writer(file_path: Path, *_args: object) -> None:
+        file_path.write_bytes(b"partial")
+        msg = "disk full"
+        raise OSError(msg)
+
+    monkeypatch.setitem(saving_strategy_module._writers, ".h5", failing_writer)
+
+    with pytest.raises(OSError, match="disk full"):
+        strategy.append_data(path, {"Epoch": np.array([2.0]), "FEDU": np.array([[20.0]]), "metadata": {}})
+
+    assert [p.name for p in tmp_path.iterdir()] == ["out.h5"]
+    assert path.read_bytes() == original
+
+
+# ── get_target_variables ──────────────────────────────────────────────────────
+
+
+def _epoch_and_kp() -> dict[InternalName, ep.Variable]:
+    return {
+        "Epoch": ep.Variable(original_unit=ep.units.posixtime, data=np.array([0.0, 100.0, 200.0])),
+        "Kp": ep.Variable(original_unit=u.dimensionless_unscaled, data=np.array([1.0, 2.0, 3.0])),
+    }
+
+
+@pytest.mark.standard
+def test_get_target_variables_without_names_saves_everything_truncated() -> None:
+    from datetime import datetime, timezone  # noqa: PLC0415
+
+    strategy = _StubStrategy()
+    variables = _epoch_and_kp()
+    start = datetime.fromtimestamp(50.0, tz=timezone.utc)
+    end = datetime.fromtimestamp(250.0, tz=timezone.utc)
+
+    result = strategy.get_target_variables(OutputFile("all", []), variables, variables["Epoch"], start, end)
+
+    assert result is not None
+    assert set(result) == {"Epoch", "Kp"}
+    np.testing.assert_allclose(result["Epoch"].get_data(ep.units.posixtime), [100.0, 200.0])
+    np.testing.assert_array_equal(result["Kp"].get_data(), [2.0, 3.0])
+    # the input is deep-copied, not truncated in place
+    assert variables["Epoch"].get_data().size == 3
+
+
+@pytest.mark.standard
+def test_get_target_variables_returns_none_for_missing_required_variable() -> None:
+    strategy = _StubStrategy()
+    output_file = OutputFile("indices", ["Epoch", "Kp", "Dst"])
+
+    assert strategy.get_target_variables(output_file, _epoch_and_kp(), None, None, None) is None
+
+
+@pytest.mark.standard
+def test_get_target_variables_fills_missing_optional_variable_and_warns(caplog: pytest.LogCaptureFixture) -> None:
+    strategy = _StubStrategy()
+    output_file = OutputFile("indices", ["Epoch", "Kp", "Dst"], save_incomplete=True)
+
+    result = strategy.get_target_variables(output_file, _epoch_and_kp(), None, None, None)
+
+    assert result is not None
+    assert result["Dst"].get_data().size == 0
+    assert "Could not find target variable(s) Dst" in caplog.text

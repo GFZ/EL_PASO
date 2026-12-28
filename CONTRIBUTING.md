@@ -11,6 +11,8 @@ SPDX-License-Identifier: Apache-2.0
 
 Thanks for your interest in contributing. This document covers how to report issues, set up a dev environment, and get a pull request merged.
 
+Everyone taking part in EL-PASO is expected to follow our [Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## Ways to contribute
 
 - **Bug reports and feature requests:** use [GitHub Issues](https://github.com/GFZ/EL_PASO/issues).
