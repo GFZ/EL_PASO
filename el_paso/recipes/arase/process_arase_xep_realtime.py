@@ -328,6 +328,7 @@ def _get_xep_variables(
     xep_header = ("time", "ch1", "ch2", "ch3", "ch4", "ch5", "ch6", "ch7", "ch8")
     xep_variables = ep.extract_variables_from_files(
         extraction_infos=extraction_infos,
+        global_attribute_infos=ep.GlobalAttributeInfo.from_text_files(Path(__file__).parent / "terms"),
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         start_time=start_time,
@@ -401,6 +402,7 @@ def _get_orb_variables(
 
     orb_variables = ep.extract_variables_from_files(
         extraction_infos=extraction_infos,
+        global_attribute_infos=["PI_AFFILIATION", "DATA_VERSION", "LOGICAL_SOURCE", "GENERATED_BY"],
         data_path=data_path_stem,
         file_name_stem=orb_file_stem,
         start_time=start_time,

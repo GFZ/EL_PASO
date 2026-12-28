@@ -175,6 +175,7 @@ def process_rbsp_hope_electrons(
         data_path=raw_data_path,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=["Rules_of_use", "PI_name", "PI_affiliation", "Data_version", "Logical_source"],
     )
 
     variables["FEDU"].apply_thresholds_on_data(1e-21)

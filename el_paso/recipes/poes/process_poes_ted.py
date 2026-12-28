@@ -178,6 +178,7 @@ def process_poes_ted_electron(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=["PI_name", "PI_affiliation", "Logical_source", "institution"],
     )
 
     variables["FEDU"].apply_thresholds_on_data(lower_threshold=0)

@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 GFZ Helmholtz Centre for Geosciences
 # SPDX-FileContributor: Bernhard Haas
+# SPDX-FileContributor: Sahil Jhawar
 #
 # SPDX-License-Identifier: Apache-2.0
 
@@ -103,6 +104,14 @@ def compute_observed_B_variables(
         data_path=Path(raw_data_path),
         file_name_stem=MGF_FILE_NAME_STEM,
         extraction_infos=extraction_infos,
+        global_attribute_infos=[
+            "RULES_OF_USE",
+            "PI_NAME",
+            "PI_AFFILIATION",
+            "DATA_VERSION",
+            "LOGICAL_SOURCE",
+            "GENERATED_BY",
+        ],
     )
 
     quality = variables.pop("quality").get_data().astype(np.int64)

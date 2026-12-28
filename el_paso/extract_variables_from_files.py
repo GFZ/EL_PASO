@@ -88,14 +88,13 @@ class GlobalAttributeInfo:
     formats (e.g. ASCII or JSON), which hold no global attributes, set ``value`` to give the attribute
     by hand.
 
+    The attribute is stored in the processed files under its ``name``, exactly as it is spelled in the
+    source files. For attributes that are only read, a plain string with the name can be passed to
+    ``extract_variables_from_files`` instead of a ``GlobalAttributeInfo``.
+
     Attributes:
         name:
-            Name of the global attribute in the source file.
-
-        result_key:
-            Key under which the attribute is stored in the processed files.
-
-            If ``None``, ``name`` is used as the key.
+            Name of the global attribute in the source file, and the key it is stored under.
 
         value:
             Value of the attribute, set by hand. If given, the attribute is not read from the
@@ -104,13 +103,22 @@ class GlobalAttributeInfo:
     """
 
     name: str
-    result_key: str | None = None
     value: Any = None
 
-    @property
-    def key(self) -> str:
-        """The key under which the attribute is stored in the processed files."""
-        return self.name if self.result_key is None else self.result_key
+    @classmethod
+    def from_text_files(cls, folder: Path | str) -> list[GlobalAttributeInfo]:
+        """Gives the ``*.txt`` files of a folder as attributes, for source files that hold no readable attributes.
+
+        The file name without suffix is the attribute name and the stripped text is its value. This is meant
+        for the terms of use and credits that a data product states on its web page or in its documentation.
+
+        Args:
+            folder (Path | str): The folder with the text files.
+
+        Returns:
+            list[GlobalAttributeInfo]: One attribute per file, sorted by file name.
+        """
+        return [cls(file.stem, value=file.read_text().strip()) for file in sorted(Path(folder).glob("*.txt"))]
 
 
 DataModifierType = Callable[
@@ -128,7 +136,7 @@ def extract_variables_from_files(
     pd_read_csv_kwargs: dict[str, Any] | None = None,
     custom_extractors: dict[str, Callable] | None = None,
     data_modifier: DataModifierType | None = None,
-    global_attribute_infos: Iterable[GlobalAttributeInfo] | None = None,
+    global_attribute_infos: Iterable[str | GlobalAttributeInfo] | None = None,
 ) -> dict[str, Variable]:
     """Extract variable data from files with any file format.
 
@@ -145,8 +153,9 @@ def extract_variables_from_files(
         pd_read_csv_kwargs (dict[str, Any], optional): Additional keyword arguments to pass to pandas.read_csv.
         custom_extractors (dict[str, Callable], optional): A dictionary mapping file suffixes to custom extractor functions.
         data_modifier (Callable, optional): A callable to modify data of single files before data concatination.
-        global_attribute_infos (Iterable[GlobalAttributeInfo], optional): Global attributes of the source files to carry
-            into the processed files. None are read by default.
+        global_attribute_infos (Iterable[str | GlobalAttributeInfo], optional): Global attributes of the source files to
+            carry into the processed files. A string is the name of an attribute to read. Use a `GlobalAttributeInfo`
+            to give a value by hand. None are read by default.
 
     Returns:
         dict[str, Variable]: A dictionary mapping result keys to extracted Variable objects.
@@ -211,10 +220,12 @@ def extract_variables_from_files(
 def _get_source_file_info(
     files_list: list[Path],
     file_intervals: list[TimeInterval],
-    global_attribute_infos: Iterable[GlobalAttributeInfo] | None,
+    global_attribute_infos: Iterable[str | GlobalAttributeInfo] | None,
 ) -> dict[str, SourceFileInfo]:
     """Collects the covered time interval and the requested global attributes of each source file."""
-    attribute_infos = tuple(global_attribute_infos or ())
+    attribute_infos = tuple(
+        GlobalAttributeInfo(info) if isinstance(info, str) else info for info in global_attribute_infos or ()
+    )
 
     source_file_info: dict[str, SourceFileInfo] = {}
     manual = {info.name: info.value for info in attribute_infos if info.value is not None}
@@ -223,7 +234,7 @@ def _get_source_file_info(
     for path, (interval_start, interval_end) in zip(files_list, file_intervals, strict=True):
         found = {**read_global_attributes(path, names_to_read), **manual}
 
-        attributes = {info.key: found[info.name] for info in attribute_infos if info.name in found}
+        attributes = {info.name: found[info.name] for info in attribute_infos if info.name in found}
 
         source_file_info[path.name] = SourceFileInfo(
             start=enforce_utc_timezone(interval_start).timestamp(),

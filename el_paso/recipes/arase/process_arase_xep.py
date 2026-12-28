@@ -211,6 +211,14 @@ def process_arase_xep(
         data_path=raw_data_path,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=[
+            "RULES_OF_USE",
+            "PI_NAME",
+            "PI_AFFILIATION",
+            "DATA_VERSION",
+            "LOGICAL_SOURCE",
+            "GENERATED_BY",
+        ],
     )
 
     # average energy bins

@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 GFZ Helmholtz Centre for Geosciences
 # SPDX-FileContributor: Bernhard Haas
+# SPDX-FileContributor: Sahil Jhawar
 #
 # SPDX-License-Identifier: Apache-2.0
 
@@ -161,6 +162,7 @@ def process_lanl_geogrid_mpa_electrons(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=ep.GlobalAttributeInfo.from_text_files(Path(__file__).parent / "terms"),
         custom_extractors={".txt": extract_lanl_geogrid_ascii},
     )
 

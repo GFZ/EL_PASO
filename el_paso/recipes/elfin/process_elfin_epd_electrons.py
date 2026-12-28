@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2025 GFZ Helmholtz Centre for Geosciences
+# SPDX-FileCopyrightText: 2026 GFZ Helmholtz Centre for Geosciences
 # SPDX-FileContributor: Bernhard Haas
 # SPDX-FileContributor: Jaskirat Singh
+# SPDX-FileContributor: Sahil Jhawar
 #
 # SPDX-License-Identifier: Apache-2.0
 
@@ -299,6 +301,7 @@ def _get_state_variables(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=["Rules_of_use", "PI_name", "PI_affiliation", "Data_version", "Logical_source"],
     )
 
 
@@ -335,6 +338,7 @@ def _get_epd_variables(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=["Rules_of_use", "PI_name", "PI_affiliation", "Data_version", "Logical_source"],
     )
 
 

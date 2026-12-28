@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 GFZ Helmholtz Centre for Geosciences
 # SPDX-FileContributor: Bernhard Haas
+# SPDX-FileContributor: Sahil Jhawar
 #
 # SPDX-License-Identifier: Apache-2.0
 
@@ -293,6 +294,14 @@ def _run_arase_hep(
         data_path=raw_data_path,
         file_name_stem=_FILE_NAME_STEM,
         extraction_infos=extraction_infos,
+        global_attribute_infos=[
+            "RULES_OF_USE",
+            "PI_NAME",
+            "PI_AFFILIATION",
+            "DATA_VERSION",
+            "LOGICAL_SOURCE",
+            "GENERATED_BY",
+        ],
     )
 
     hep_variables["FEDU"].truncate(hep_variables["Epoch"], start_time, end_time)

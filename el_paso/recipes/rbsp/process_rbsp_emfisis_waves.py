@@ -263,6 +263,7 @@ def _get_wfr_data(
         data_path=raw_data_path,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=["Rules_of_use", "PI_name", "PI_affiliation", "Data_version", "Logical_source"],
     )
 
     freq = variables["freq"].get_data()
@@ -293,6 +294,7 @@ def _get_wna_data(
         data_path=raw_data_path,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=["Rules_of_use", "PI_name", "PI_affiliation", "Data_version", "Logical_source"],
     )
 
 
@@ -314,6 +316,7 @@ def _get_density_data(
         data_path=raw_data_path,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=["Rules_of_use", "PI_name", "PI_affiliation", "Data_version", "Logical_source"],
     )
 
     interp_methods: dict[str, InterpolationMethod] = {"Density": "linear"}
@@ -348,6 +351,7 @@ def _get_magnetometer_data(
         data_path=raw_data_path,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=["Rules_of_use", "PI_name", "PI_affiliation", "Data_version", "Logical_source"],
     )
 
     interp_methods: dict[str, InterpolationMethod] = {"Bt": "nearest", "Coordinates": "nearest"}

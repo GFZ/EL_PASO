@@ -410,6 +410,7 @@ def _get_and_prepare_eps_maged_variables(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos_maged,
+        global_attribute_infos=["PI_name", "PI_affiliation", "Logical_source", "institution"],
     )
 
     maged_vars["FEDU"] = _remove_bad_points(maged_vars["FEDU"], maged_vars["qual_flag"], "MAGED FEDU")
@@ -474,6 +475,7 @@ def _get_and_prepare_epead_variables(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos_epead,
+        global_attribute_infos=["PI_name", "PI_affiliation", "Logical_source", "institution"],
     )
 
     # apply epead quality flags
@@ -605,6 +607,7 @@ def _get_and_prepare_eps_pitch_angles_variables(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=["PI_name", "PI_affiliation", "Logical_source", "institution"],
     )
 
     # the CDF files use -99999 as fill value, which is not the declared FILLVAL (-1e31)
@@ -648,6 +651,14 @@ def _get_and_prepare_magnetometer_variables(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=[
+            "license",
+            "acknowledgment",
+            "creator_name",
+            "publisher_name",
+            "institution",
+            "metadata_link",
+        ],
     )
 
     # b_total is fill in the hires files, so the magnitude is taken from the best-estimate field vector

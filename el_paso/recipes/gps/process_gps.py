@@ -257,6 +257,7 @@ def process_gps_data(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=ep.GlobalAttributeInfo.from_text_files(Path(__file__).parent / "terms"),
         custom_extractors={".ascii": extract_data_from_lanl_gps_ascii},
     )
     variables["FEDO"].set_data(

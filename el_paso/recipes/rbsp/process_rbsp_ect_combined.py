@@ -189,13 +189,7 @@ def process_rbsp_ect_combined(
         data_path=raw_data_path,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
-        global_attribute_infos=[
-            ep.GlobalAttributeInfo("Rules_of_use"),
-            ep.GlobalAttributeInfo("PI_name"),
-            ep.GlobalAttributeInfo("PI_affiliation"),
-            ep.GlobalAttributeInfo("Data_version", result_key="source_data_version"),
-            ep.GlobalAttributeInfo("Logical_source"),
-        ],
+        global_attribute_infos=["Rules_of_use", "PI_name", "PI_affiliation", "Data_version", "Logical_source"],
     )
 
     time_bin_methods = {

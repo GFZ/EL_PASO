@@ -239,6 +239,9 @@ def process_poes_meped_electron(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=_sem1_extraction_infos() if sem1 else _sem2_extraction_infos(),
+        global_attribute_infos=["PI_name", "PI_affiliation", "Logical_source", "Acknowledgement"]
+        if sem1
+        else ["PI_name", "PI_affiliation", "Logical_source", "institution"],
     )
 
     time_bin_methods = {

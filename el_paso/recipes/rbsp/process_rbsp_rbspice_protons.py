@@ -180,6 +180,14 @@ def process_rbsp_rbspice_protons(
         data_path=raw_data_path,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos_fpdu,
+        global_attribute_infos=[
+            "Rules_of_use",
+            "PI_name",
+            "PI_affiliation",
+            "Data_version",
+            "Logical_source",
+            "Acknowledgement",
+        ],
     )
 
     variables["xGEO"].truncate(variables["FPDU_Epoch"], start_time, end_time)

@@ -189,6 +189,7 @@ def process_rbsp_mageis_protons(
         data_path=raw_data_path,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos_fpdu,
+        global_attribute_infos=["Rules_of_use", "PI_name", "PI_affiliation", "Data_version", "Logical_source"],
     )
 
     variables_geo = ep.extract_variables_from_files(
@@ -198,6 +199,7 @@ def process_rbsp_mageis_protons(
         data_path=raw_data_path,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos_geo,
+        global_attribute_infos=["Rules_of_use", "PI_name", "PI_affiliation", "Data_version", "Logical_source"],
     )
 
     variables = {**variables_fpdu, **variables_geo}

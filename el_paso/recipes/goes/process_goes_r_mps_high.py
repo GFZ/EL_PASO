@@ -378,6 +378,14 @@ def _get_magn_variables(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=[
+            "license",
+            "acknowledgment",
+            "creator_name",
+            "publisher_name",
+            "institution",
+            "metadata_link",
+        ],
     )
 
 
@@ -399,6 +407,7 @@ def _get_ephe_variables(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=["license", "creator_name", "publisher_name", "institution"],
     )
 
 
@@ -435,6 +444,14 @@ def _get_mps_high_variables(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
+        global_attribute_infos=[
+            "license",
+            "acknowledgment",
+            "creator_name",
+            "publisher_name",
+            "institution",
+            "metadata_link",
+        ],
     )
 
 
