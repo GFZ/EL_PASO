@@ -16,7 +16,6 @@ import numpy as np
 from astropy import units as u
 
 import el_paso as ep
-from el_paso.recipes import _global_attributes as global_attributes
 
 if typing.TYPE_CHECKING:
     from datetime import datetime
@@ -90,7 +89,14 @@ def get_arase_orbit_level_2_variables(
         data_path=raw_data_path,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
-        global_attribute_infos=global_attributes.ERG_UPPER_CASE,
+        global_attribute_infos=[
+            "RULES_OF_USE",
+            "PI_NAME",
+            "PI_AFFILIATION",
+            "DATA_VERSION",
+            "LOGICAL_SOURCE",
+            "GENERATED_BY",
+        ],
     )
     return variables
 

@@ -15,7 +15,6 @@ import numpy as np
 from astropy import units as u
 
 import el_paso as ep
-from el_paso.recipes import _global_attributes as global_attributes
 from el_paso.recipes.dmsp import DMSPSatellite
 from el_paso.recipes.solar_wind_indices.process_solar_wind_indices import process_solar_wind_indices
 
@@ -286,7 +285,7 @@ def _get_ssm_variables(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
-        global_attribute_infos=global_attributes.ISTP_WITH_RULES_OF_USE,
+        global_attribute_infos=["Rules_of_use", "PI_name", "PI_affiliation", "Data_version", "Logical_source"],
     )
 
 
@@ -318,7 +317,7 @@ def _get_ssj_variables(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
-        global_attribute_infos=global_attributes.ISTP_WITH_RULES_OF_USE,
+        global_attribute_infos=["Rules_of_use", "PI_name", "PI_affiliation", "Data_version", "Logical_source"],
     )
 
 

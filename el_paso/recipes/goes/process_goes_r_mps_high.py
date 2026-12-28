@@ -15,7 +15,6 @@ import numpy as np
 from astropy import units as u
 
 import el_paso as ep
-from el_paso.recipes import _global_attributes as global_attributes
 from el_paso.recipes.goes import GOESRSatellite
 from el_paso.recipes.solar_wind_indices.process_solar_wind_indices import process_solar_wind_indices
 
@@ -379,7 +378,14 @@ def _get_magn_variables(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
-        global_attribute_infos=global_attributes.GOES_R_NETCDF,
+        global_attribute_infos=[
+            "license",
+            "acknowledgment",
+            "creator_name",
+            "publisher_name",
+            "institution",
+            "metadata_link",
+        ],
     )
 
 
@@ -401,7 +407,7 @@ def _get_ephe_variables(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
-        global_attribute_infos=global_attributes.GOES_R_EPHEMERIS_NETCDF,
+        global_attribute_infos=["license", "creator_name", "publisher_name", "institution"],
     )
 
 
@@ -438,7 +444,14 @@ def _get_mps_high_variables(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
-        global_attribute_infos=global_attributes.GOES_R_NETCDF,
+        global_attribute_infos=[
+            "license",
+            "acknowledgment",
+            "creator_name",
+            "publisher_name",
+            "institution",
+            "metadata_link",
+        ],
     )
 
 

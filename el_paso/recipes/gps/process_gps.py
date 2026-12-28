@@ -13,7 +13,6 @@ import numpy as np
 from astropy import units as u
 
 import el_paso as ep
-from el_paso.recipes import _global_attributes as global_attributes
 from el_paso.recipes.gps import LANLSatellite
 from el_paso.recipes.solar_wind_indices.process_solar_wind_indices import process_solar_wind_indices
 
@@ -258,7 +257,7 @@ def process_gps_data(
         data_path=data_path_stem,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
-        global_attribute_infos=global_attributes.LANL_GPS_ASCII,
+        global_attribute_infos=ep.GlobalAttributeInfo.from_text_files(Path(__file__).parent / "terms"),
         custom_extractors={".ascii": extract_data_from_lanl_gps_ascii},
     )
     variables["FEDO"].set_data(

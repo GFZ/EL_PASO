@@ -191,8 +191,8 @@ def test_extract_variables_reads_requested_global_attributes(tmp_path: Path) -> 
     variables = extract_variables_from_files(
         **kwargs,
         global_attribute_infos=[
-            GlobalAttributeInfo("Rules_of_use"),
-            GlobalAttributeInfo("Data_version", result_key="source_data_version"),
+            "Rules_of_use",
+            "Data_version",
         ],
     )
     info = variables["FEDU"].metadata.source_file_info
@@ -201,9 +201,9 @@ def test_extract_variables_reads_requested_global_attributes(tmp_path: Path) -> 
     assert info["test_20170101.cdf"] == SourceFileInfo(
         start=datetime(2017, 1, 1, tzinfo=timezone.utc).timestamp(),
         end=datetime(2017, 1, 1, 23, 59, 59, tzinfo=timezone.utc).timestamp(),
-        attributes={"source_data_version": "v1", "Rules_of_use": "Open data."},
+        attributes={"Data_version": "v1", "Rules_of_use": "Open data."},
     )
-    assert info["test_20170102.cdf"].attributes == {"source_data_version": "v2", "Rules_of_use": "Open data."}
+    assert info["test_20170102.cdf"].attributes == {"Data_version": "v2", "Rules_of_use": "Open data."}
 
     # without global_attribute_infos, only the file intervals are recorded
     plain = extract_variables_from_files(**kwargs).pop("FEDU").metadata.source_file_info
@@ -487,7 +487,7 @@ def test_manual_attribute_value_overrides_file(tmp_path: Path) -> None:
         "test_YYYYMMDD.cdf",
         [ExtractionInfo("FEDU", u.dimensionless_unscaled)],
         global_attribute_infos=[
-            GlobalAttributeInfo("PI_name"),
+            "PI_name",
             GlobalAttributeInfo("Data_version", value="v9-reprocessed"),
         ],
     )

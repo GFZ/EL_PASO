@@ -17,7 +17,6 @@ from astropy import units as u
 from irbem import Coords
 
 import el_paso as ep
-from el_paso.recipes import _global_attributes as global_attributes
 from el_paso.recipes.arase import (
     get_arase_orbit_level_2_variables,
     get_arase_orbit_level_3_variables,
@@ -256,7 +255,14 @@ def process_arase_mepe(
         data_path=raw_data_path,
         file_name_stem=file_name_stem,
         extraction_infos=extraction_infos,
-        global_attribute_infos=global_attributes.ERG_MIXED_CASE,
+        global_attribute_infos=[
+            "Rules_of_use",
+            "PI_name",
+            "PI_affiliation",
+            "Data_version",
+            "Logical_source",
+            "Generated_by",
+        ],
     )
 
     mepe_variables["FEDU"].truncate(mepe_variables["Epoch"], start_time, end_time)

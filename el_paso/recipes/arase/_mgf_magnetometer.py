@@ -14,7 +14,6 @@ import numpy as np
 from astropy import units as u
 
 import el_paso as ep
-from el_paso.recipes import _global_attributes as global_attributes
 
 if TYPE_CHECKING:
     from el_paso.physics import ParticleLiteral
@@ -105,7 +104,14 @@ def compute_observed_B_variables(
         data_path=Path(raw_data_path),
         file_name_stem=MGF_FILE_NAME_STEM,
         extraction_infos=extraction_infos,
-        global_attribute_infos=global_attributes.ERG_UPPER_CASE,
+        global_attribute_infos=[
+            "RULES_OF_USE",
+            "PI_NAME",
+            "PI_AFFILIATION",
+            "DATA_VERSION",
+            "LOGICAL_SOURCE",
+            "GENERATED_BY",
+        ],
     )
 
     quality = variables.pop("quality").get_data().astype(np.int64)

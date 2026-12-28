@@ -17,7 +17,6 @@ from astropy import units as u
 from astropy.coordinates import GCRS, ITRS, CartesianRepresentation
 
 import el_paso as ep
-from el_paso.recipes import _global_attributes as global_attributes
 from el_paso.recipes.esa import ESANGRMSatellite
 from el_paso.recipes.solar_wind_indices.process_solar_wind_indices import process_solar_wind_indices
 from el_paso.utils import timed_function
@@ -209,7 +208,7 @@ def process_ngrm_electron_fluxes(
             data_path=data_path_stem,
             file_name_stem=file_name_stem,
             extraction_infos=extraction_infos,
-            global_attribute_infos=global_attributes.ESA_NGRM_CSV,
+            global_attribute_infos=ep.GlobalAttributeInfo.from_text_files(Path(__file__).parent / "terms"),
             pd_read_csv_kwargs={"index_col": False},
         )
     except Exception:
