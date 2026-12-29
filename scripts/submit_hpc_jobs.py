@@ -11,7 +11,7 @@ import subprocess
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 
-import dateutil
+import dateutil.parser
 
 from el_paso.typing import TimeInterval
 
@@ -22,10 +22,15 @@ class ChunkType(Enum):  # noqa: D101
     YEARLY = "yearly"
 
 
+class Scheduler(Enum):  # noqa: D101
+    SLURM = "slurm"
+    PBS = "pbs"
+
+
 def _get_time_intervals(start_time: datetime, end_time: datetime, chunk_type: ChunkType) -> list[TimeInterval]:
     time_intervals: list[TimeInterval] = []
 
-    current_time = start_time.replace(day=1)
+    current_time = start_time.replace(hour=0, minute=0, second=0, microsecond=0)
     while current_time <= end_time:
         match chunk_type:
             case ChunkType.DAILY:
@@ -59,16 +64,30 @@ def _get_time_intervals(start_time: datetime, end_time: datetime, chunk_type: Ch
     return time_intervals
 
 
-def submit_slurm_jobs_in_chunks(
-    start_time_str: str, end_time_str: str, chunk_type: ChunkType, job_script_path: str = "job_script_template.sh"
+def _build_submit_command(scheduler: Scheduler, job_script_path: str, start_time: str, end_time: str) -> list[str]:
+    match scheduler:
+        case Scheduler.SLURM:
+            return ["sbatch", job_script_path, start_time, end_time]
+        case Scheduler.PBS:
+            # unlike sbatch, qsub does not portably forward arguments to the job script
+            return ["qsub", "-v", f"START_TIME={start_time},END_TIME={end_time}", job_script_path]
+
+
+def submit_hpc_jobs_in_chunks(
+    start_time_str: str,
+    end_time_str: str,
+    chunk_type: ChunkType,
+    job_script_path: str = "job_script_template.sh",
+    scheduler: Scheduler = Scheduler.SLURM,
 ) -> None:
     """Submits HPC jobs in time-based chunks.
 
     This function divides a specified time range into smaller intervals (daily,
     monthly, or yearly) and submits a separate job for each interval to an HPC
-    cluster using the `sbatch` command. It assumes a job script template named
-    `job_script_template.sh` exists in the same directory. The chunk start and
-    end times are passed to the job script as command-line arguments.
+    cluster, using `sbatch` for Slurm or `qsub` for PBS. The chunk start and end
+    times are passed to the job script as command-line arguments for Slurm, and as
+    the environment variables `START_TIME` and `END_TIME` for PBS. The template
+    `scripts/job_script_template.sh` handles both.
 
     Parameters:
         start_time_str (str): The start of the time range, in a format parsable
@@ -78,10 +97,11 @@ def submit_slurm_jobs_in_chunks(
         chunk_type (ChunkType): The type of time chunk to use for job submission.
                                 Valid options are `ChunkType.DAILY`, `ChunkType.MONTHLY`,
                                 or `ChunkType.YEARLY`.
+        job_script_path (str): Path to the job script to submit.
+        scheduler (Scheduler): The scheduler of the cluster, `Scheduler.SLURM` or
+                               `Scheduler.PBS`.
 
-    Raises:
-        subprocess.CalledProcessError: If an `sbatch` command fails to execute
-                                        with a non-zero exit code.
+    If a submission fails, the error is printed and no further jobs are submitted.
     """
     # Convert string times to datetime objects
     start_time = dateutil.parser.parse(start_time_str).replace(tzinfo=timezone.utc)
@@ -96,16 +116,10 @@ def submit_slurm_jobs_in_chunks(
 
         print(f"Submitting job for time range: {chunk_start_str} to {chunk_end_str}")
 
-        # Construct the sbatch command
-        command = [
-            "sbatch",
-            job_script_path,
-            chunk_start_str,
-            chunk_end_str,
-        ]
+        command = _build_submit_command(scheduler, job_script_path, chunk_start_str, chunk_end_str)
 
         try:
-            # Execute the sbatch command and check for errors
+            # Execute the submit command and check for errors
             subprocess.run(command, check=True)  # noqa: S603
         except subprocess.CalledProcessError as e:
             print(f"Error submitting job: {e}")
@@ -132,11 +146,22 @@ if __name__ == "__main__":
     parser.add_argument(
         "job_script_path",
         type=str,
-        help="Path towards the job script.",
+        nargs="?",
+        help="Path towards the job script. Default: %(default)s.",
         default="job_script_template.sh",
+    )
+    parser.add_argument(
+        "--scheduler",
+        choices=[scheduler.value for scheduler in Scheduler],
+        help="Scheduler of the cluster. Default: %(default)s.",
+        default=Scheduler.SLURM.value,
     )
 
     args = parser.parse_args()
-    submit_slurm_jobs_in_chunks(
-        args.start_time, args.end_time, ChunkType[args.chunk_type.upper()], job_script_path=args.job_script_path
+    submit_hpc_jobs_in_chunks(
+        args.start_time,
+        args.end_time,
+        ChunkType[args.chunk_type.upper()],
+        job_script_path=args.job_script_path,
+        scheduler=Scheduler(args.scheduler),
     )
