@@ -48,9 +48,9 @@ from typer.core import TyperCommand, TyperGroup
 from typer.models import DeveloperExceptionConfig
 
 import el_paso
+from el_paso.availability import get_availability_source
 from el_paso.cache import mark_run_failed
 from el_paso.cli._parsing import strip_inline_code
-from el_paso.cli.availability import get_availability_source
 from el_paso.cli.inspect_cli import inspect
 from el_paso.cli.plot_cli import build_plot_command, list_variables
 from el_paso.cli.recipe_cli import build_list_satellites_command, build_recipe_command
@@ -58,7 +58,7 @@ from el_paso.cli.recipe_cli import build_list_satellites_command, build_recipe_c
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-    from el_paso.cli.availability import AvailabilitySource
+    from el_paso.availability import AvailabilitySource
     from el_paso.typing import Recipe, SavingStrategy
 
 

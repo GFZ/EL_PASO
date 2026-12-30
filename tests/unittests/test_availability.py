@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for satellite availability tables (`el_paso.cli.availability`) and their generator script."""
+"""Tests for satellite availability tables (`el_paso.availability`) and their generator script."""
 
 from __future__ import annotations
 
@@ -14,16 +14,19 @@ from typing import Literal
 
 import el_paso as ep
 import pytest
-from el_paso.cli.availability import (
+from el_paso.availability import (
     AvailabilityTable,
     check_availability_table,
     load_availability_table,
 )
 from scripts.generate_satellite_availability import (
+    PRODUCTS,
     ListingCache,
     Product,
     build_table,
+    check_table,
     find_days,
+    main,
     merge_days,
     write_table,
 )
@@ -378,3 +381,44 @@ def test_written_table_round_trips_and_carries_a_reuse_header(tmp_path: Path) ->
     assert "# SPDX-License-Identifier: Apache-2.0" in text
     # REUSE-IgnoreEnd
     assert load_availability_table(path) == table
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
+@pytest.mark.parametrize("name", PRODUCTS)
+def test_every_product_names_recipes_its_table_is_valid_for(name: str) -> None:
+    assert PRODUCTS[name].recipes
+    assert check_table(PRODUCTS[name]) == []
+
+
+@pytest.mark.minimal
+@pytest.mark.standard
+def test_main_reports_an_invalid_table_after_generating_every_product(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def product(satellite: str) -> Product:
+        return Product(
+            download_url="https://archive/YYYY",
+            file_name_stem="{satellite}_YYYYMMDD.cdf",
+            satellites=(satellite,),
+            first_day=date(2020, 1, 1),
+            output=tmp_path / f"{satellite}.toml",
+            recipes=("gps.process_gps_data",),
+        )
+
+    listings = FakeListings(
+        {
+            "https://archive/": _listing("2020/"),
+            "https://archive/2020": _listing("unknown_20200101.cdf", "ns41_20200101.cdf"),
+        }
+    )
+    monkeypatch.setattr("scripts.generate_satellite_availability.ListingCache", lambda: listings)
+    monkeypatch.setitem(PRODUCTS, "bad", product("unknown"))
+    monkeypatch.setitem(PRODUCTS, "good", product("ns41"))
+
+    with pytest.raises(SystemExit, match="'unknown': not a value of the satellite parameter"):
+        main(["bad", "good", "--last-day", "2020-01-02"])
+
+    # the invalid table is kept, and the product after it is still generated
+    assert list(load_availability_table(tmp_path / "unknown.toml")) == ["unknown"]
+    assert list(load_availability_table(tmp_path / "ns41.toml")) == ["ns41"]

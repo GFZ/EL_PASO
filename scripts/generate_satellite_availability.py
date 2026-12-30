@@ -8,7 +8,7 @@
 """Regenerate the satellite availability tables of recipes from their remote archives.
 
 A satellite availability table records, per satellite, the day intervals in which the remote
-archive has files of a recipe's product (see :mod:`el_paso.cli.availability`). This script builds such
+archive has files of a recipe's product (see :mod:`el_paso.availability`). This script builds such
 a table from the archive's directory listings and writes it as a TOML file, with its REUSE header,
 into the recipe package::
 
@@ -24,6 +24,10 @@ A file covers the day in its name, or with ``file_span_days`` that many days fro
 weekly files). Consecutive days are merged into intervals, and gaps of up to ``--max-gap-days`` missing days do not
 split an interval, so the table records whether a satellite was populated in a period rather than
 every outage.
+
+Each written table is checked against its recipes with
+:func:`el_paso.availability.check_availability_table`. An invalid table is kept for inspection,
+the remaining products are still generated, and the script exits with an error.
 """
 
 from __future__ import annotations
@@ -36,11 +40,14 @@ import sys
 import tomllib
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
+from operator import attrgetter
 from pathlib import Path
 from typing import get_args
 
 import requests
 
+from el_paso import recipes
+from el_paso.availability import check_availability_table
 from el_paso.recipes.gps import LANLSatellite
 from el_paso.recipes.poes import POESSatellite
 from el_paso.utils import fill_str_template_with_time
@@ -73,6 +80,8 @@ class Product:
         satellites (tuple[str, ...]): The satellites to look for one by one, filling ``{satellite}``
             in `download_url` and `file_name_stem` with each. Empty to match `satellite_pattern`
             instead.
+        recipes (tuple[str, ...]): The recipe functions to check the table against, relative to
+            :mod:`el_paso.recipes` (e.g. ``"gps.process_gps_data"``).
     """
 
     download_url: str
@@ -82,6 +91,7 @@ class Product:
     satellite_pattern: str = ""
     satellites: tuple[str, ...] = ()
     file_span_days: int = 1
+    recipes: tuple[str, ...] = ()
 
 
 _LANL_GEOGRID_URL = (
@@ -102,6 +112,10 @@ PRODUCTS: dict[str, Product] = {
         satellite_pattern=r"\d{3}",
         first_day=date(2008, 1, 1),
         output=_LANL_GEOGRID_DIR / "mpa_availability.toml",
+        recipes=(
+            "lanl_geogrid.process_lanl_geogrid_mpa_electrons",
+            "lanl_geogrid.process_lanl_geogrid_mpa_ions",
+        ),
     ),
     "lanl-geogrid-sopa-esp": Product(
         download_url=_LANL_GEOGRID_URL,
@@ -109,6 +123,10 @@ PRODUCTS: dict[str, Product] = {
         satellite_pattern=r"\d{3}",
         first_day=date(2008, 1, 1),
         output=_LANL_GEOGRID_DIR / "sopa_esp_availability.toml",
+        recipes=(
+            "lanl_geogrid.process_lanl_geogrid_sopa_esp_electrons",
+            "lanl_geogrid.process_lanl_geogrid_sopa_protons",
+        ),
     ),
     "poes-sem2-fluxes-2sec": Product(
         download_url="https://spdf.gsfc.nasa.gov/pub/data/noaa/{satellite}/sem2_fluxes-2sec/YYYY/",
@@ -116,6 +134,10 @@ PRODUCTS: dict[str, Product] = {
         satellites=_POES_SATELLITES,
         first_day=date(1998, 1, 1),
         output=REPO_ROOT / "el_paso" / "recipes" / "poes" / "sem2_fluxes_2sec_availability.toml",
+        recipes=(
+            "poes.process_poes_meped_electron",
+            "poes.process_poes_ted_electron",
+        ),
     ),
     # the older NOAA satellites (SEM-1) have no sem2_fluxes-2sec directory: their year directories
     # sit directly under the satellite, with 1-minute MEPED files
@@ -125,6 +147,7 @@ PRODUCTS: dict[str, Product] = {
         satellites=_POES_SEM1_SATELLITES,
         first_day=date(1978, 1, 1),
         output=REPO_ROOT / "el_paso" / "recipes" / "poes" / "poes_other_availability.toml",
+        recipes=("poes.process_poes_meped_electron",),
     ),
     # one file per week, named after its Sunday
     "lanl-gps-cxd": Product(
@@ -134,6 +157,7 @@ PRODUCTS: dict[str, Product] = {
         first_day=date(2000, 12, 1),
         file_span_days=7,
         output=REPO_ROOT / "el_paso" / "recipes" / "gps" / "cxd_availability.toml",
+        recipes=("gps.process_gps_data",),
     ),
 }
 """Products this script can tabulate, by the name given on the command line."""
@@ -335,6 +359,21 @@ def write_table(product: Product, table: dict[str, list[tuple[date, date]]], *, 
     return product.output
 
 
+def check_table(product: Product) -> list[str]:
+    """Check a product's written table against each of its recipes.
+
+    Returns:
+        list[str]: One message per recipe the table is invalid for; empty if it is valid.
+    """
+    problems: list[str] = []
+    for name in product.recipes:
+        try:
+            check_availability_table(attrgetter(name)(recipes), product.output)
+        except ValueError as error:
+            problems.append(str(error))
+    return problems
+
+
 def main(argv: list[str] | None = None) -> None:
     """Regenerate the availability tables of the products named on the command line."""
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n", maxsplit=1)[0])
@@ -350,6 +389,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     listings = ListingCache()
+    problems: list[str] = []
     for name in args.products:
         product = PRODUCTS[name]
         print(f"{name}:", file=sys.stderr)
@@ -363,6 +403,10 @@ def main(argv: list[str] | None = None) -> None:
         path = write_table(product, table, max_gap_days=args.max_gap_days)
         total = sum(len(intervals) for intervals in table.values())
         print(f"  wrote {len(table)} satellites, {total} intervals to {path}", file=sys.stderr)
+        problems += check_table(product)
+
+    if problems:
+        sys.exit("\n".join(problems))
 
 
 if __name__ == "__main__":
