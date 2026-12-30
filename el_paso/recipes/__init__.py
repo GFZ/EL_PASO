@@ -15,6 +15,7 @@ __getattr__, __dir__, __all__ = lazy.attach(
     submodules=[
         "arase",
         "dmsp",
+        "elfin",
         "esa",
         "goes",
         "gps",
@@ -36,6 +37,7 @@ if TYPE_CHECKING:
     from el_paso.recipes import (
         arase,
         dmsp,
+        elfin,
         esa,
         goes,
         gps,
@@ -53,6 +55,7 @@ if TYPE_CHECKING:
     __all__ = [
         "arase",
         "dmsp",
+        "elfin",
         "esa",
         "goes",
         "gps",
