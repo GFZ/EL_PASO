@@ -10,7 +10,7 @@ Deep reference for the data pipeline and recipe plugin architecture. Linked from
 ## Data pipeline
 Every recipe follows the same shape:
 
-1. **`ep.download(...)`** (`el_paso/download.py`) fetches raw files (CDF, etc.) for a time range via HTTP/FTP, with caching (`skip_existing`) and parallel chunked downloads (`richpool.JoblibPool`). `download_omm.py` is a separate, orbit-metadata-specific downloader exposed as its own `el-paso omm` command.
+1. **`ep.download(...)`** (`el_paso/download.py`) fetches raw files (CDF, etc.) for a time range via HTTP/FTP/FTPS, with caching (`skip_existing`) and parallel chunked downloads (`richpool.JoblibPool`). `download_omm.py` is a separate, orbit-metadata-specific downloader exposed as its own `el-paso omm` command.
 2. **`ep.ExtractionInfo` + `el_paso/extract_variables_from_files.py`** declaratively describe which columns/variables to pull out of the raw files and their units (via `astropy.units`), producing `ep.Variable` objects.
 3. **`el_paso/processing/`** is a library of transform functions applied to `Variable`s: time-binning (`bin_by_time.py`), magnetic-field-derived quantities via IRBEM (`magnetic_field_utils/`, `compute_magnetic_field_variables.py`), invariants (`compute_invariant_K.py`, `compute_invariant_mu.py`), phase-space density (`compute_phase_space_density.py`), pitch-angle folding (`fold_pitch_angles_and_flux.py`), and more. Each recipe calls the specific subset of these it needs, in sequence.
 4. **`ep.save(...)`** (`el_paso/save.py`) writes the processed variables using a `SavingStrategy` (`el_paso/saving_strategy.py`). A strategy pairs an output layout (e.g. `GFZStrategy`, `MonthlyRBStrategy`; see `el_paso/saving_strategies/`) with a `DataStandard` (`el_paso/data_standards/`: GFZ or PRBEM naming/metadata conventions) that validates and names the output variables.
@@ -39,12 +39,13 @@ This subpackage works on the pipeline's *output*, not on raw files:
 - `el_paso/dataset/scripts/` holds one-off data-preparation scripts (`create_RBSP_line_data.py`, which is excluded from `ty`).
 
 ## Runtime configuration and caches
-Environment variables read by the library:
+Environment variables read by the library (user docs: `docs/getting_started/environment_variables.md`, update both when adding one):
 
 | Variable | Effect |
 |---|---|
 | `EL_PASO_SKIP_DOWNLOAD` | Skip every `ep.download` call. Same as setting `ep.skip_download = True`. |
 | `EL_PASO_EXIT_AFTER_DOWNLOAD` | Exit the process after `ep.download` finishes (useful for download-only runs on HPC). Same as setting `ep.exit_after_download = True`. |
+| `EL_PASO_FTPS_HOSTS` | Comma-separated hosts whose `https://` URLs `ep.download` fetches over FTPS (one file at a time) instead, e.g. `spdf.gsfc.nasa.gov` if it drops HTTPS connections. Adds to `ep.ftps_hosts`. |
 | `EL_PASO_RAW_DATA_PATH` | Default of the `--raw-data-path` option of the recipe commands. Default `.`. |
 | `EL_PASO_PROCESSED_DATA_PATH` | Default of the `--processed-data-path` option of the recipe commands. Default `.`. |
 | `EL_PASO_MODEL_DATA_PATH` | Where model coefficient data is stored. Default `~/.elpaso`. |
@@ -55,7 +56,7 @@ Environment variables read by the library:
 
 The two download flags are read with `el_paso.utils.env_flag_enabled`: unset, empty, and `0`/`false`/`no`/`off` (any case) mean off, and any other value means on. Use that helper for any new boolean environment variable.
 
-Credentials come from the environment when not passed as arguments: `CLIENT_ID`/`CLIENT_SECRET` (ESA NGRM and PROBA-V EPT recipes; CI stores them as the `ESA_CLIENT_ID`/`ESA_CLIENT_SECRET` secrets), `ERG_USER`/`ERG_PASSWORD` (Arase XEP real-time), and `SPACETRACK_USER`/`SPACETRACK_PASS` (`download_omm`). Never print or log their values.
+Credentials come from the environment when not passed as arguments: `CLIENT_ID`/`CLIENT_SECRET` (ESA NGRM and PROBA-V EPT recipes; CI stores them as the `ESA_CLIENT_ID`/`ESA_CLIENT_SECRET` secrets), `ERG_USER`/`ERG_PASSWORD` (Arase XEP real-time), `GSSC_USER`/`GSSC_PASS` (ESA GSSC EMU), and `SPACETRACK_USER`/`SPACETRACK_PASS` (`download_omm`). Never print or log their values.
 
 `compute_magnetic_field_variables` caches IRBEM results with joblib in `~/.elpaso/joblib_cache` (`el_paso/cache.py`). The cache is removed at exit after a successful run and kept after a crash, and `import el_paso` cleans up stale caches.
 
