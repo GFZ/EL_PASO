@@ -69,7 +69,7 @@ def disable_downloads(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("EL_PASO_SKIP_DOWNLOAD", "1")
 
 
-_DEFAULT_PORTS_BY_SCHEME = {"https": 443, "http": 80, "ftp": 21}
+_DEFAULT_PORTS_BY_SCHEME = {"https": 443, "http": 80, "ftp": 21, "ftps": 21}
 
 
 def _is_reachable(url: str, timeout: float = 5.0) -> bool:

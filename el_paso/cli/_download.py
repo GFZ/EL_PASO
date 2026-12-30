@@ -23,22 +23,22 @@ class DownloadFileError(ValueError):
 
 
 def is_url(text: str) -> bool:
-    """Whether `text` is a URL that :func:`download_file` can fetch (``http``, ``https`` or ``ftp``)."""
-    return urllib.parse.urlparse(text).scheme in ("http", "https", "ftp")
+    """Whether `text` is a URL that :func:`download_file` can fetch (``http``, ``https``, ``ftp`` or ``ftps``)."""
+    return urllib.parse.urlparse(text).scheme in ("http", "https", "ftp", "ftps")
 
 
-def detect_download_method(url: str) -> Literal["request", "ftp", "esa_swe"]:
-    """Choose the :func:`el_paso.download` method for a URL: ``ftp://``, ESA SWE hosts, or other ``http(s)://``.
+def detect_download_method(url: str) -> Literal["request", "ftp", "ftps", "esa_swe"]:
+    """Choose the :func:`el_paso.download` method for a URL: ``ftp(s)://``, ESA SWE hosts, or other ``http(s)://``.
 
     Raises:
-        DownloadFileError: If the URL scheme is not ``http``, ``https`` or ``ftp``.
+        DownloadFileError: If the URL scheme is not ``http``, ``https``, ``ftp`` or ``ftps``.
     """
     parsed = urllib.parse.urlparse(url)
-    if parsed.scheme == "ftp":
-        return "ftp"
+    if parsed.scheme in ("ftp", "ftps"):
+        return parsed.scheme
     if parsed.scheme in ("http", "https"):
         return "esa_swe" if parsed.hostname in (_ESA_SWE_CONTENT_HOST, _ESA_SWE_HAPI_HOST) else "request"
-    msg = f"Cannot download '{url}': only http, https and ftp URLs are supported."
+    msg = f"Cannot download '{url}': only http, https, ftp and ftps URLs are supported."
     raise DownloadFileError(msg)
 
 
@@ -100,6 +100,8 @@ def download_file(url: str, target_dir: str | Path, *, authentication_info: tupl
             if parsed.query:
                 msg = f"Cannot download '{url}': a URL with a query string needs the file's directory listing page."
                 raise DownloadFileError(msg)
+            download_url, file_name_stem, saved_name = directory_url, re.escape(name), name
+        case "ftps":
             download_url, file_name_stem, saved_name = directory_url, re.escape(name), name
         case "ftp":
             download_url, file_name_stem = directory_url, name

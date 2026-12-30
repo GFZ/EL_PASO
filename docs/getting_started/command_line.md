@@ -344,7 +344,7 @@ listed from the header, under the names the recipes' custom extractors use.
 ### Inspecting a remote file
 
 Pass a URL instead of a path and the file is downloaded first, with the same download methods as
-`ep.download`: `ftp://` URLs use FTP, ESA Space Weather Service content URLs use the ESA API, and
+`ep.download`: `ftp://` URLs use FTP, `ftps://` URLs use FTP over TLS, ESA Space Weather Service content URLs use the ESA API, and
 any other `http(s)://` URL is fetched from its directory listing page (so the parent directory
 must list the file, as CDAWeb and most mission archives do).
 
@@ -352,6 +352,7 @@ must list the file, as CDAWeb and most mission archives do).
 el-paso inspect https://data.elfin.ucla.edu/ela/l2/epd/fast/electron/2022/ela_l2_epdef_20220101_v01.cdf
 el-paso inspect https://example.org/erg/file.cdf --auth-env ERG_USER:ERG_PASSWORD
 el-paso inspect ftp://ftp.example.org/pub/kp.txt.gz
+el-paso inspect ftps://spdf.gsfc.nasa.gov/pub/data/rbsp/rbspa/l4/emfisis/density/2013/rbsp-a_density_emfisis-l4_20130101_v1.5.17.cdf
 ```
 
 The file is downloaded to a cache in the system temp directory,
@@ -360,8 +361,20 @@ downloaded again, so inspecting the same URL again within a few days needs no do
 operating system cleans the cache up on its own (macOS removes files not accessed for about 3 days;
 Linux clears `/tmp` on reboot or after about 10 days). For servers that need a login, `--auth-env` takes the *names* of the environment variables holding the username and
 password (the client ID and secret for ESA), so the credentials never appear on the command line.
-A `.gz` file from FTP or ESA is decompressed. The ESA HAPI server serves time ranges rather than
+A `.gz` file from `ftp://` or ESA is decompressed. The ESA HAPI server serves time ranges rather than
 files, so use `ep.download` for it.
+
+## If a server drops HTTPS connections
+
+Most recipes download over HTTPS. If a server stops answering, for example after many requests, but also
+offers FTPS (FTP over TLS) with the same directories, list its host name in an environment variable
+(comma-separated for several hosts), or set `ep.ftps_hosts` in Python. For NASA's SPDF:
+
+```bash
+export EL_PASO_FTPS_HOSTS=spdf.gsfc.nasa.gov
+```
+
+FTPS downloads one file at a time. Downloads made by pyspedas (such as the THEMIS recipes) are not affected.
 
 ## Shell completion
 

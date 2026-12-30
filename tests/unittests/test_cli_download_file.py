@@ -35,6 +35,7 @@ _ESA_CONTENT_URL = "https://sso-csr-ucl-ac-be.content.swe.s2p.esa.int/data/ngrm_
         ("https://data.elfin.ucla.edu/ela/l2/ela_l2_epdef_20220101_v01.cdf", "request"),
         ("http://example.org/a.nc", "request"),
         ("ftp://ftp.example.org/pub/a.txt.gz", "ftp"),
+        ("ftps://ftp.example.org/pub/a.cdf", "ftps"),
         (_ESA_CONTENT_URL, "esa_swe"),
         ("https://swe.ssa.esa.int/hapi/data?id=x", "esa_swe"),
     ],
@@ -48,7 +49,7 @@ def test_detect_download_method(url: str, method: str) -> None:
 def test_local_paths_are_not_urls() -> None:
     assert not is_url("data/file.cdf")
     assert not is_url("/abs/file.cdf")
-    with pytest.raises(DownloadFileError, match="only http, https and ftp"):
+    with pytest.raises(DownloadFileError, match="only http, https, ftp and ftps"):
         detect_download_method("s3://bucket/file.cdf")
 
 

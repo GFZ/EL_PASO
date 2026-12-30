@@ -331,7 +331,7 @@ def inspect(
     path: Annotated[
         str,
         typer.Argument(
-            help="The local file to inspect, or an http(s):// or ftp:// URL of one, which is downloaded first.",
+            help="The local file to inspect, or an http(s):// or ftp(s):// URL of one, which is downloaded first.",
             metavar="FILE_OR_URL",
         ),
     ],
