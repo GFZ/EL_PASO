@@ -21,9 +21,9 @@ import el_paso as ep
 import pytest
 import typer
 import typer.testing
+from el_paso.availability import check_availability_table
 from el_paso.cli._parsing import _format_value, format_cadence, parse_cadence, parse_datetime, parse_docstring
 from el_paso.cli.app import RECIPES, RecipeEntry, app, load_availability, load_recipe, load_strategy_factory
-from el_paso.cli.availability import check_availability_table
 from el_paso.cli.recipe_cli import (
     build_list_satellites_command,
     build_recipe_command,

@@ -52,9 +52,9 @@ import typer
 from rich.table import Table
 
 import el_paso as ep
+from el_paso.availability import AVAILABILITY_PARAMETER, load_availability_table
 from el_paso.cli._logging import _log_level, _log_table
 from el_paso.cli._parsing import _expand_loops, _format_value, _func_name, parse_docstring
-from el_paso.cli.availability import AVAILABILITY_PARAMETER, load_availability_table
 from el_paso.cli.plot_figure import DEFAULT_COLORMAP, INDEX_PANELS, build_figure
 from el_paso.cli.plot_script import write_plot_script
 from el_paso.cli.recipe_cli import (
@@ -76,7 +76,7 @@ if TYPE_CHECKING:
 
     from astropy import units as u
 
-    from el_paso.cli.availability import AvailabilitySource, DateInterval
+    from el_paso.availability import AvailabilitySource, DateInterval
     from el_paso.dataset import DataSet
     from el_paso.typing import InternalName, Recipe, SavingStrategy
 

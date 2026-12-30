@@ -49,6 +49,12 @@ from rich.table import Table
 # call time. This module is imported from `el_paso/__init__.py`, so binding the module
 # object here (rather than any of its attributes) keeps that import cycle safe.
 import el_paso as ep
+from el_paso.availability import (
+    AVAILABILITY_PARAMETER,
+    format_interval,
+    load_availability_table,
+    overlapping_intervals,
+)
 from el_paso.cache import mark_run_failed
 from el_paso.cli._logging import _configure_logging, _log_table
 from el_paso.cli._parsing import (
@@ -60,17 +66,11 @@ from el_paso.cli._parsing import (
     parse_datetime,
     parse_docstring,
 )
-from el_paso.cli.availability import (
-    AVAILABILITY_PARAMETER,
-    format_interval,
-    load_availability_table,
-    overlapping_intervals,
-)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Sequence
 
-    from el_paso.cli.availability import AvailabilitySource, AvailabilityTable, DateInterval
+    from el_paso.availability import AvailabilitySource, AvailabilityTable, DateInterval
     from el_paso.typing import Recipe
 
 logger = logging.getLogger("el_paso.cli")
@@ -448,7 +448,7 @@ def build_recipe_command(
             one call to `func` per value. Defaults to any parameter named in
             :data:`LOOP_PARAMETER_NAMES`.
         availability (AvailabilitySource | None): The recipe's satellite availability table (see
-            :mod:`el_paso.cli.availability`). With it, ``--satellite all`` only runs the satellites
+            :mod:`el_paso.availability`). With it, ``--satellite all`` only runs the satellites
             that have data in the requested time range, explicitly requested satellites without
             data get a warning, and the run report says whether each satellite has data. It is
             read when the command runs, not when it is built.

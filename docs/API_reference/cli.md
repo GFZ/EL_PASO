@@ -17,7 +17,7 @@ SPDX-License-Identifier: Apache-2.0
 
 ## Satellite availability
 
-::: el_paso.cli.availability
+::: el_paso.availability
     options:
       members:
         - satellite_availability
