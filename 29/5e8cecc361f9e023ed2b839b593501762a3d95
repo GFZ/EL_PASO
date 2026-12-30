@@ -1,0 +1,30 @@
+.claude/agent-guides/architecture.md
+  s_c9eb0989b87450::t_3d5eae4b51e1b1 42,59
+  s_c9eb0989b87450::t_e82b34d56c897e 48
+  s_c9eb0989b87450::t_752ba733c4e8ba 13
+mkdocs.yml
+  s_c9eb0989b87450::t_3d5eae4b51e1b1 44
+docs/getting_started/command_line.md
+  s_c9eb0989b87450::t_d6690056b927b9 347,368,372-373,375-376
+  s_c9eb0989b87450::t_752ba733c4e8ba 355,364
+  s_c9eb0989b87450::t_e82b34d56c897e 367,369-371,374,377
+  s_c9eb0989b87450::t_2412ca7d149164 378
+docs/getting_started/environment_variables.md
+  s_c9eb0989b87450::t_3d5eae4b51e1b1 1-83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "295e8cecc361f9e023ed2b839b593501762a3d95",
+  "prompts": {},
+  "sessions": {
+    "s_c9eb0989b87450": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "30aba057-e690-4735-8110-9bd5f11af660",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Sahil Jhawar <sahil.jhawar448@gmail.com>"
+    }
+  }
+}
