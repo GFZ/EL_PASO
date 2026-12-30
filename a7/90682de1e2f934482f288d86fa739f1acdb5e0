@@ -1,0 +1,14 @@
+el_paso/recipes/__init__.py
+  h_f1e7cc567ec383 18,40,58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a790682de1e2f934482f288d86fa739f1acdb5e0",
+  "prompts": {},
+  "humans": {
+    "h_f1e7cc567ec383": {
+      "author": "Sahil Jhawar <sahil.jhawar448@gmail.com>"
+    }
+  }
+}
