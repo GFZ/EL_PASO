@@ -5,12 +5,15 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import ast
+import ftplib
 import importlib
 import logging
 import os
+import ssl
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Literal
 from unittest.mock import MagicMock
 
 import el_paso as ep
@@ -729,6 +732,189 @@ def test_ftp_connect_failure_is_retried(tmp_path: Path, monkeypatch: pytest.Monk
     assert len(attempts) == 2
     assert sleeps == [1.0]
     assert (tmp_path / "file.txt").read_bytes() == b"ftp-content"
+
+
+class _FakeFtps:
+    """An FTPS server with one directory, which counts logins and can fail the first transfers."""
+
+    def __init__(self, names: list[str], transfer_errors: list[Exception] | None = None) -> None:
+        self.names = names
+        self.transfer_errors = transfer_errors or []
+        self.logins: list[tuple[str, ...]] = []
+        self.listed: list[str] = []
+        self.retrieved: list[str] = []
+        self.protected = False
+        self.context: ssl.SSLContext | None = None
+
+    def __call__(self, *, context: ssl.SSLContext, **_kwargs: object) -> "_FakeFtps":
+        self.context = context
+        return self
+
+    def connect(self, _host: str, port: int) -> None:
+        assert port == 21
+
+    def login(self, *authentication_info: str) -> None:
+        self.logins.append(authentication_info)
+
+    def prot_p(self) -> None:
+        self.protected = True
+
+    def nlst(self, remote_dir: str) -> list[str]:
+        self.listed.append(remote_dir)
+        if not self.names:
+            raise ftplib.error_temp(f"450 {remote_dir}: No such file or directory")
+        return [f"{remote_dir}/{name}" for name in self.names]
+
+    def retrbinary(self, command: str, callback) -> None:
+        self.retrieved.append(command)
+        callback(b"partial")
+        if self.transfer_errors:
+            raise self.transfer_errors.pop(0)
+
+    def quit(self) -> None:
+        pass
+
+    close = quit
+
+
+def _run_ftps_download(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    server: _FakeFtps,
+    download_url: str = "ftps://fake.server/d/YYYY/",
+    method: Literal["request", "ftps"] = "ftps",
+) -> None:
+    download_mod = importlib.import_module("el_paso.download")
+    monkeypatch.setattr(download_mod.ftplib, "FTP_TLS", server)
+    monkeypatch.setattr(download_mod, "time", SimpleNamespace(sleep=lambda _seconds: None))
+    ep.download(
+        start_time=datetime(2024, 1, 1, tzinfo=timezone.utc),
+        end_time=datetime(2024, 1, 3, tzinfo=timezone.utc),
+        save_path=tmp_path,
+        file_cadence="daily",
+        download_url=download_url,
+        file_name_stem="file_YYYYMMDD_.{6}.cdf",
+        method=method,
+    )
+
+
+@pytest.fixture
+def empty_ftps_listings(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(importlib.import_module("el_paso.download"), "_FTPS_LISTINGS", {})
+
+
+_FTPS_NAMES = [
+    "file_20240101_v1.0.0.cdf",
+    "file_20240101_v1.2.0.cdf",
+    "file_20240102_v1.0.0.cdf",
+    "file_20240103_v1.0.0.cdf",
+    "file_20240103_v1.0.0.cdf.sha1",
+]
+
+
+@pytest.mark.usefixtures("enable_downloads", "empty_ftps_listings")
+@pytest.mark.standard
+def test_ftps_downloads_latest_versions_over_one_verified_connection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server = _FakeFtps(_FTPS_NAMES)
+    _run_ftps_download(tmp_path, monkeypatch, server)
+
+    assert sorted(path.name for path in tmp_path.iterdir()) == [_FTPS_NAMES[i] for i in (1, 2, 3)]
+    assert server.logins == [("", "")]
+    assert server.listed == ["/d/2024"]
+    assert server.protected
+    assert server.context is not None
+    assert server.context.verify_mode == ssl.CERT_REQUIRED
+    assert server.context.check_hostname
+
+    # with all files present, a second call does not contact the server
+    _run_ftps_download(tmp_path, monkeypatch, server)
+    assert len(server.logins) == 1
+    assert len(server.retrieved) == 3
+
+
+@pytest.mark.usefixtures("enable_downloads", "empty_ftps_listings")
+@pytest.mark.standard
+def test_ftps_reconnects_after_a_transient_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    server = _FakeFtps(_FTPS_NAMES, transfer_errors=[EOFError("connection lost")])
+    _run_ftps_download(tmp_path, monkeypatch, server)
+
+    assert len(server.logins) == 2
+    assert len(list(tmp_path.glob("*.cdf"))) == 3
+    assert not list(tmp_path.glob("*.part"))
+
+
+@pytest.mark.usefixtures("enable_downloads", "empty_ftps_listings")
+@pytest.mark.standard
+def test_ftps_permanent_error_is_not_retried(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    server = _FakeFtps(_FTPS_NAMES, transfer_errors=[ftplib.error_perm("550 denied")])
+    _run_ftps_download(tmp_path, monkeypatch, server)
+
+    assert len(server.retrieved) == 3
+    assert len(list(tmp_path.iterdir())) == 2
+
+
+@pytest.mark.usefixtures("enable_downloads", "empty_ftps_listings")
+@pytest.mark.standard
+def test_ftps_missing_directory_is_listed_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    server = _FakeFtps([])
+    _run_ftps_download(tmp_path, monkeypatch, server)
+
+    assert server.listed == ["/d/2024"]
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.usefixtures("enable_downloads")
+@pytest.mark.standard
+def test_ftps_rejects_other_url_schemes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with pytest.raises(ValueError, match="ftps://host/dir"):
+        _run_ftps_download(tmp_path, monkeypatch, _FakeFtps([]), download_url="https://fake.server/d/")
+
+
+@pytest.mark.usefixtures("enable_downloads", "empty_ftps_listings")
+@pytest.mark.standard
+@pytest.mark.parametrize(
+    ("attribute", "variable", "uses_ftps"),
+    [
+        ((), "", False),
+        ((), "fake.server", True),
+        ((), "other.server, Fake.Server", True),
+        (("fake.server",), "", True),
+        (("other.server",), "another.server", False),
+    ],
+)
+def test_request_uses_ftps_only_for_ftps_hosts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, attribute: tuple[str, ...], variable: str, uses_ftps: bool
+) -> None:
+    monkeypatch.setattr(ep, "ftps_hosts", attribute)
+    monkeypatch.setenv("EL_PASO_FTPS_HOSTS", variable)
+    https_urls: list[str] = []
+    monkeypatch.setattr(
+        importlib.import_module("el_paso.download"), "_get_page_content", lambda url, _auth: https_urls.append(url)
+    )
+    server = _FakeFtps(_FTPS_NAMES)
+    _run_ftps_download(tmp_path, monkeypatch, server, download_url="https://fake.server/d/YYYY/", method="request")
+
+    assert bool(server.logins) == uses_ftps
+    assert bool(https_urls) != uses_ftps
+    assert len(list(tmp_path.glob("*.cdf"))) == (3 if uses_ftps else 0)
+
+
+@pytest.mark.usefixtures("enable_downloads", "empty_ftps_listings")
+@pytest.mark.network
+def test_ftps_spdf(tmp_path: Path) -> None:
+    ep.download(
+        datetime(2013, 1, 1, tzinfo=timezone.utc),
+        datetime(2013, 1, 2, tzinfo=timezone.utc),
+        save_path=tmp_path,
+        download_url="ftps://spdf.gsfc.nasa.gov/pub/data/rbsp/rbspa/l4/emfisis/density/YYYY/",
+        file_name_stem="rbsp-a_density_emfisis-l4_YYYYMMDD_.{6,7}.cdf",
+        file_cadence="daily",
+        method="ftps",
+    )
+
+    assert len(list(tmp_path.glob("*.cdf"))) == 2
 
 
 @pytest.mark.usefixtures("enable_downloads")

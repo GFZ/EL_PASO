@@ -23,6 +23,7 @@ IRBEM_SYSAXIS_SPH = 7  # (geo in spherical)
 _processed_data: dict[str, str | list[str]] | None = None  # None: not loaded yet
 exit_after_download: bool = False
 skip_download: bool = False
+ftps_hosts: tuple[str, ...] = ()  # hosts whose https:// URLs are downloaded over FTPS instead
 
 _CONSTANTS = [
     "IRBEM_SYSAXIS_GDZ",

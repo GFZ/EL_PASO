@@ -7,23 +7,27 @@
 
 from __future__ import annotations
 
+import contextlib
 import ftplib
 import gzip
 import io
 import json
 import logging
+import os
 import re
 import shutil
+import ssl
 import sys
 import time
 import typing
 import urllib.parse
 from datetime import datetime, timedelta
 from functools import cache, partial
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Literal, TypeVar
 
 import requests
+import requests.certs
 from requests.auth import HTTPDigestAuth
 from richpool import JoblibPool
 
@@ -118,6 +122,7 @@ def _download_single_step(
     sort_raw_files_by_time: bool,
     retries: int,
     retry_delay: float,
+    ftps_connection: _FtpsConnection | None = None,
 ) -> None:
     """Worker function to handle a single time chunk download.
 
@@ -145,6 +150,22 @@ def _download_single_step(
                 download_url,
                 file_name_stem,
                 authentication_info,
+                rename_file_name_stem,
+                skip_existing=skip_existing,
+                sort_raw_files_by_time=sort_raw_files_by_time,
+                retries=retries,
+                retry_delay=retry_delay,
+            )
+        case "ftps":
+            if ftps_connection is None:
+                msg = "Method 'ftps' needs an FTPS connection"
+                raise ValueError(msg)
+            _ftps_download(
+                ftps_connection,
+                curr_time,
+                save_path,
+                download_url,
+                file_name_stem,
                 rename_file_name_stem,
                 skip_existing=skip_existing,
                 sort_raw_files_by_time=sort_raw_files_by_time,
@@ -190,7 +211,7 @@ def download(
     file_cadence: FileCadence,
     download_url: str,
     file_name_stem: str,
-    method: Literal["request", "ftp", "esa_swe"] = "request",
+    method: Literal["request", "ftp", "ftps", "esa_swe"] = "request",
     authentication_info: tuple[str, str] = ("", ""),
     rename_file_name_stem: str | None = None,
     *,
@@ -203,6 +224,10 @@ def download(
     """Download satellite data files within a specified time range and cadence.
 
     Examples can be found in the 'examples' and 'tutorials' folder.
+
+    If a server drops HTTPS connections but also serves the same directories over FTPS, add its host name to
+    `ep.ftps_hosts` or the comma-separated environment variable `EL_PASO_FTPS_HOSTS` to download its "request"
+    URLs with the "ftps" method instead.
 
     Args:
         start_time (datetime): The start of the time range for downloading files. Must be timezone-aware (UTC).
@@ -217,24 +242,30 @@ def download(
               weekly files).
         download_url (str): Base URL for downloading files.
         file_name_stem (str): Stem for the file name to be downloaded.
-        method (Literal["request", "ftp", "esa_swe"], optional): Download method to use. "request" uses the
+        method (Literal["request", "ftp", "ftps", "esa_swe"], optional): Download method to use. "request" uses the
                                                        Python requests library,
                                                        "ftp" uses Python's ftplib against an FTP server (the host is
                                                        parsed out of `download_url`, and `file_name_stem` is the
-                                                       exact remote file name to download), and
+                                                       exact remote file name to download),
+                                                       "ftps" uses FTP over TLS
+                                                       (`download_url` starts with "ftps://", and
+                                                       `file_name_stem` is a regular expression as for
+                                                       "request"; files are downloaded one at a time over a
+                                                       single connection), and
                                                        "esa_swe" uses the ESA Space Weather Service API (requires
                                                        `authentication_info` and `rename_file_name_stem`).
                                                        Defaults to "request".
         authentication_info (tuple[str, str], optional): Tuple of (username, password) for authentication.
-                                                           For "ftp", an empty username falls back to anonymous
-                                                           login. Defaults to ("", "").
+                                                           For "ftp" and "ftps", an empty username falls back to
+                                                           anonymous login. Defaults to ("", "").
         rename_file_name_stem (str | None, optional): If provided, rename the downloaded file to this stem.
                                                       Defaults to None.
         skip_existing (bool, optional): If True, skip downloading files that already exist. Defaults to True.
         sort_raw_files_by_time (bool, optional):
                 If True, creates subdirectories for each year and month (e.g., 'YYYY/MM/').
                 This helps organize a large number of downloaded files. Defaults to False.
-        max_threads (int, optional): Maximum number of threads used for downloading. Defaults to 4.
+        max_threads (int, optional): Maximum number of threads used for downloading. Ignored for "ftps", which
+                always downloads one file at a time. Defaults to 4.
         retries (int, optional): How many times a single file is retried right away after a transient error
                 (connection error, timeout, HTTP 429 or 5xx). Files that still fail are tried once more after all
                 other files are done. Defaults to 1.
@@ -251,9 +282,15 @@ def download(
         logger.info("Skipping ep.download!")
         return
 
-    if method not in ("request", "ftp", "esa_swe"):
-        msg = f"Unsupported download method '{method}'. Must be one of 'request', 'ftp', 'esa_swe'."
+    if method not in ("request", "ftp", "ftps", "esa_swe"):
+        msg = f"Unsupported download method '{method}'. Must be one of 'request', 'ftp', 'ftps', 'esa_swe'."
         raise ValueError(msg)
+
+    parsed_url = urllib.parse.urlparse(download_url)
+    if method == "request" and parsed_url.hostname in _get_ftps_hosts():
+        method = "ftps"
+        download_url = f"ftps://{parsed_url.hostname}{parsed_url.path}"
+        logger.info(f"Using FTPS instead of HTTPS for {parsed_url.hostname}")
 
     start_time = enforce_utc_timezone(start_time)
     end_time = enforce_utc_timezone(end_time)
@@ -281,6 +318,11 @@ def download(
         tasks.append((curr_time, next_time))
         curr_time = next_time
 
+    ftps_connection = None
+    if method == "ftps":
+        ftps_connection = _FtpsConnection(download_url, authentication_info)
+        max_threads = 1  # all tasks share one connection, which transfers one file at a time
+
     if len(tasks) > 1:
         logger.info(f"Starting parallel download with {max_threads} threads for {len(tasks)} files...")
 
@@ -297,9 +339,13 @@ def download(
             sort_raw_files_by_time=sort_raw_files_by_time,
             retries=task_retries,
             retry_delay=retry_delay,
+            ftps_connection=ftps_connection,
         )
 
-    with JoblibPool(processes=max_threads, backend="threading") as pool:
+    with (
+        ftps_connection or contextlib.nullcontext(),
+        JoblibPool(processes=max_threads, backend="threading") as pool,
+    ):
         results = pool.map(make_worker(retries), tasks, desc="Downloading")
         failed_tasks = [task for task in results if task is not None]
 
@@ -312,6 +358,12 @@ def download(
     if failed_tasks:
         failed_dates = ", ".join(task[0].strftime("%Y-%m-%d %H:%M") for task in failed_tasks)
         logger.warning(f"{len(failed_tasks)} of {len(tasks)} files could not be downloaded: {failed_dates}")
+
+
+def _get_ftps_hosts() -> set[str]:
+    """Return the hosts from `ep.ftps_hosts` and `EL_PASO_FTPS_HOSTS`, in lower case like `ParseResult.hostname`."""
+    hosts = [*ep.ftps_hosts, *os.environ.get("EL_PASO_FTPS_HOSTS", "").split(",")]
+    return {host.strip().lower() for host in hosts if host.strip()}
 
 
 def exit_if_download_only() -> None:
@@ -608,6 +660,156 @@ def _ftp_download_attempt(
             ftp.quit()
         except ftplib.all_errors:
             ftp.close()
+
+
+# Listings of the remote directories, by (host, user, directory), so repeated `download` calls list each one only once.
+_FTPS_LISTINGS: dict[tuple[str, str, str], list[str]] = {}
+
+
+class _FtpsConnection:
+    """One explicit-TLS FTP connection, opened on first use and reused for all files of a `download` call.
+
+    Not thread-safe: an FTP connection transfers one file at a time.
+    """
+
+    def __init__(self, download_url: str, authentication_info: tuple[str, str]) -> None:
+        parsed = urllib.parse.urlparse(download_url)
+        if parsed.scheme != "ftps" or not parsed.hostname:
+            msg = f"FTPS download URL must be of the form 'ftps://host/dir', got: {download_url}"
+            raise ValueError(msg)
+        self.host = parsed.hostname
+        self._port = parsed.port or ftplib.FTP_PORT
+        self._authentication_info = authentication_info
+        self._ftp: ftplib.FTP_TLS | None = None
+
+    def __enter__(self) -> typing.Self:
+        return self
+
+    def __exit__(self, *_args: object) -> None:
+        if self._ftp is None:
+            return
+        try:
+            self._ftp.quit()
+        except ftplib.all_errors:
+            self._ftp.close()
+        self._ftp = None
+
+    def reset(self) -> None:
+        """Drop the connection after an error, so that the next use opens a new one."""
+        if self._ftp is not None:
+            self._ftp.close()
+            self._ftp = None
+
+    def _connected(self) -> ftplib.FTP_TLS:
+        if self._ftp is None:
+            # the CA certificates of requests, since Python's default ones are missing on some systems (e.g. macOS)
+            context = ssl.create_default_context(cafile=requests.certs.where())
+            self._ftp = ftplib.FTP_TLS(timeout=READ_TIMEOUT, context=context)  # noqa: S321
+            self._ftp.connect(self.host, port=self._port)
+            self._ftp.login(*self._authentication_info)  # an empty user name logs in anonymously
+            self._ftp.prot_p()
+        return self._ftp
+
+    def list_dir(self, remote_dir: str) -> list[str]:
+        """Return the file names in `remote_dir`, which are empty if it does not exist."""
+        key = (self.host, self._authentication_info[0], remote_dir)
+        if key not in _FTPS_LISTINGS:
+            try:
+                paths = self._connected().nlst(remote_dir)
+            except (ftplib.error_temp, ftplib.error_perm) as e:
+                # some servers report a missing directory as a temporary error (450)
+                if "no such file" not in str(e).lower():
+                    raise
+                logger.warning(f"Directory not found on {self.host}: {remote_dir}")
+                paths = []
+            _FTPS_LISTINGS[key] = [PurePosixPath(path).name for path in paths]
+        return _FTPS_LISTINGS[key]
+
+    def retrieve(self, remote_file_path: str, target: Path) -> None:
+        """Download to a temporary file next to `target`, so an interrupted download leaves no partial file."""
+        tmp_target = target.with_name(target.name + ".part")
+        try:
+            with tmp_target.open("wb") as file:
+                self._connected().retrbinary(f"RETR {remote_file_path}", file.write)
+            tmp_target.replace(target)
+        finally:
+            tmp_target.unlink(missing_ok=True)
+
+
+def _ftps_download(
+    connection: _FtpsConnection,
+    current_time: datetime,
+    save_path: Path,
+    download_url: str,
+    file_name_stem: str,
+    rename_file_name_stem: str | None,
+    *,
+    skip_existing: bool,
+    sort_raw_files_by_time: bool,
+    retries: int,
+    retry_delay: float,
+) -> None:
+    """Download the latest version of a file from an FTPS server, retrying on transient errors."""
+    if sort_raw_files_by_time:
+        save_path = save_path / fill_str_template_with_time("YYYY/MM/", current_time)
+
+    save_path = Path(fill_str_template_with_time(str(save_path), current_time))
+    save_path.mkdir(exist_ok=True, parents=True)
+
+    remote_dir = urllib.parse.urlparse(fill_str_template_with_time(download_url, current_time)).path.rstrip("/") or "/"
+
+    _with_retry(
+        partial(
+            _ftps_download_attempt,
+            connection,
+            save_path,
+            remote_dir,
+            fill_str_template_with_time(file_name_stem, current_time),
+            None if rename_file_name_stem is None else fill_str_template_with_time(rename_file_name_stem, current_time),
+            skip_existing=skip_existing,
+        ),
+        retries=retries,
+        delay=retry_delay,
+    )
+
+
+def _ftps_download_attempt(
+    connection: _FtpsConnection,
+    save_path: Path,
+    remote_dir: str,
+    file_name_stem: str,
+    save_file_name: str | None,
+    *,
+    skip_existing: bool,
+) -> None:
+    """Single attempt of an FTPS download. Raises `TransientDownloadError` if worth retrying."""
+    try:
+        found_files = [
+            name for name in connection.list_dir(remote_dir) if re.fullmatch(file_name_stem, name, flags=re.IGNORECASE)
+        ]
+        latest_file_name = get_file_by_version(found_files, version="latest")
+
+        if latest_file_name is None:
+            logger.warning(f"No file found matching the pattern {file_name_stem} in {remote_dir} on {connection.host}")
+            return
+
+        target = save_path / (save_file_name or latest_file_name)
+
+        if skip_existing and target.exists():
+            logger.info(f"File already exists, skipping download: {target}")
+            return
+
+        connection.retrieve(f"{remote_dir.rstrip('/')}/{latest_file_name}", target)
+        logger.info(f"Downloaded successfully: {target}")
+
+    except (ftplib.error_perm, ssl.SSLCertVerificationError) as e:
+        # permanent failure (e.g. 550 file not found), retrying will not help
+        connection.reset()
+        logger.warning(f"Error downloading {file_name_stem} from {connection.host}: {e}")
+    except ftplib.all_errors as e:
+        connection.reset()
+        msg = f"Error downloading {file_name_stem} from {connection.host}: {e}"
+        raise TransientDownloadError(msg) from e
 
 
 def _esa_swe_download(
