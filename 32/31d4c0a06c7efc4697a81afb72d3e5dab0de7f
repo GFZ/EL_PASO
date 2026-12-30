@@ -1,0 +1,39 @@
+tests/unittests/test_download.py
+  s_c9eb0989b87450::t_752ba733c4e8ba 8,12,737-780,786-796,798-872,902-917
+  s_c9eb0989b87450::t_d6690056b927b9 16,781-785,797,873-877,879,885-886,889,892-896,898-901
+  s_c9eb0989b87450::t_e82b34d56c897e 878,880-884,887-888,890-891,897
+  s_c9eb0989b87450::t_eb9c69bb2f889e 918-919
+el_paso/cli/inspect_cli.py
+  s_c9eb0989b87450::t_752ba733c4e8ba 334
+el_paso/download.py
+  s_c9eb0989b87450::t_5be6ebe7364617 30,259-260,685,707
+  s_c9eb0989b87450::t_f8556ad97b8e7d 10,19,26,125,159-174,214,245,249,251-254,267,285-286,321-323,325,342,345-348,665-684,686-706,708-719,721-812
+  s_c9eb0989b87450::t_d6690056b927b9 231
+  s_c9eb0989b87450::t_e82b34d56c897e 16,228-230,250,268,289-293,324,363-366,720
+  s_c9eb0989b87450::t_6714ef4124c93e 294,367-368,813-814
+tests/unittests/test_cli_download_file.py
+  s_c9eb0989b87450::t_752ba733c4e8ba 38,52
+tests/conftest.py
+  s_c9eb0989b87450::t_752ba733c4e8ba 72
+el_paso/__init__.py
+  s_c9eb0989b87450::t_e82b34d56c897e 26
+el_paso/cli/_download.py
+  s_c9eb0989b87450::t_752ba733c4e8ba 26-27,30-31,34,37-38,41,104
+  s_c9eb0989b87450::t_b940553c83fe92 105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3231d4c0a06c7efc4697a81afb72d3e5dab0de7f",
+  "prompts": {},
+  "sessions": {
+    "s_c9eb0989b87450": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "30aba057-e690-4735-8110-9bd5f11af660",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Sahil Jhawar <sahil.jhawar448@gmail.com>"
+    }
+  }
+}
